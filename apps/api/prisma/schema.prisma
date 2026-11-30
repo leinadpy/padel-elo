@@ -1,0 +1,278 @@
+// Reconstruido desde el artefacto "Esquema Padel ELO" (2026-11-17).
+// Enums como String: los valores viven en packages/shared/src/enums.ts y se validan con Zod.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Cuentas ─────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String? // null: usuario demo o login social
+  name         String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+
+  refreshTokens RefreshToken[]
+  memberships   GroupMember[]
+  ownedGroups   Group[]        @relation("GroupOwner")
+  players       Player[]
+}
+
+model RefreshToken {
+  id            String    @id @default(cuid())
+  userId        String
+  tokenHash     String    @unique // SHA-256
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String? // ROTATED | LOGOUT | REUSE
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ───────────── Grupo ─────────────
+
+model Group {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  inviteCode  String   @unique // 8 caracteres
+  timezone    String   @default("UTC") // IANA
+  isDemo      Boolean  @default(false) // solo lectura
+  ownerId     String
+  eloConfig   Json // ver ELO.md §6
+  createdAt   DateTime @default(now())
+
+  owner       User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  members     GroupMember[]
+  players     Player[]
+  venues      Venue[]
+  seasons     Season[]
+  matches     Match[]
+  tournaments Tournament[]
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  userId   String
+  role     String // ADMIN | COLLABORATOR | PLAYER
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+}
+
+model Player {
+  id          String   @id @default(cuid())
+  groupId     String
+  userId      String? // null: jugador sin cuenta
+  displayName String
+  side        String   @default("BOTH") // DRIVE | REVES | BOTH
+  active      Boolean  @default(true) // soft delete
+  createdAt   DateTime @default(now())
+
+  group   Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  participations   MatchParticipant[]
+  ratings          PlayerRating[]
+  ratingChanges    RatingChange[]
+  tournamentEntries TournamentEntry[]
+  pairsAsPlayer1   TournamentPair[]  @relation("PairPlayer1")
+  pairsAsPlayer2   TournamentPair[]  @relation("PairPlayer2")
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+}
+
+model Venue {
+  id            String  @id @default(cuid())
+  groupId       String
+  name          String
+  address       String?
+  lat           Float?
+  lng           Float?
+  googlePlaceId String?
+
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  matches Match[]
+}
+
+model Season {
+  id        String   @id @default(cuid())
+  groupId   String
+  name      String
+  startDate DateTime // 00:00 en la zona del grupo
+  endDate   DateTime // exclusivo
+  resetMode String   @default("FULL") // FULL | SOFT
+
+  group         Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  matches       Match[]
+  ratings       PlayerRating[]
+  ratingChanges RatingChange[]
+
+  @@index([groupId, startDate])
+}
+
+// ───────────── Partidos y ELO ─────────────
+
+model Match {
+  id           String   @id @default(cuid())
+  groupId      String
+  seasonId     String? // derivado: se recalcula
+  tournamentId String?
+  venueId      String?
+  playedAt     DateTime
+  format       String // BEST_OF_3 | ONE_SET
+  sets         Json // [{a, b, tiebreak?: {a, b}}]
+  winner       String // A | B
+  createdById  String
+  updatedById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  group        Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  season       Season?            @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  tournament   Tournament?        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  venue        Venue?             @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  participants MatchParticipant[]
+  ratingChanges RatingChange[]
+  tournamentSlot TournamentSlot?
+
+  @@index([groupId, playedAt])
+}
+
+model MatchParticipant {
+  matchId      String
+  playerId     String
+  team         String // A | B
+  side         String? // DRIVE | REVES
+  doubleFaults Int?
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@id([matchId, playerId])
+}
+
+model PlayerRating {
+  id          String  @id @default(cuid())
+  playerId    String
+  seasonId    String? // null = histórico
+  rating      Float
+  gamesPlayed Int
+  wins        Int
+
+  player Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  season Season? @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  // Postgres no compara NULLs: el único del histórico es un índice parcial en la migración.
+  @@unique([playerId, seasonId])
+}
+
+model RatingChange {
+  id                 String   @id @default(cuid())
+  kind               String // MATCH | TOURNAMENT_BONUS
+  seq                Int // orden del recálculo
+  at                 DateTime
+  matchId            String?
+  tournamentId       String?
+  playerId           String
+  seasonId           String? // null = histórico
+  before             Float
+  after              Float
+  delta              Float
+  expected           Float
+  k                  Float
+  marginMultiplier   Float
+  doubleFaultPenalty Float
+
+  match      Match?      @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  player     Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  season     Season?     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, seasonId, seq])
+}
+
+// ───────────── Torneos relámpago ─────────────
+
+model Tournament {
+  id               String    @id @default(cuid())
+  groupId          String
+  name             String
+  status           String    @default("DRAFT") // DRAFT | IN_PROGRESS | FINISHED | CANCELLED
+  pairingMode      String? // RANDOM | BALANCED | MANUAL
+  matchFormat      String
+  bonusChampion    Float
+  bonusRunnerUp    Float
+  wildcardPlayerId String?
+  drawnAt          DateTime?
+  championPairId   String?
+  runnerUpPairId   String?
+  finishedAt       DateTime?
+  createdById      String
+  createdAt        DateTime  @default(now())
+
+  group         Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  entries       TournamentEntry[]
+  pairs         TournamentPair[]
+  slots         TournamentSlot[]
+  matches       Match[]
+  ratingChanges RatingChange[]
+}
+
+model TournamentEntry {
+  tournamentId String
+  playerId     String
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  player     Player     @relation(fields: [playerId], references: [id])
+
+  @@id([tournamentId, playerId])
+}
+
+model TournamentPair {
+  id           String  @id @default(cuid())
+  tournamentId String
+  player1Id    String
+  player2Id    String
+  wildcard     Boolean @default(false)
+
+  tournament Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  player1    Player           @relation("PairPlayer1", fields: [player1Id], references: [id])
+  player2    Player           @relation("PairPlayer2", fields: [player2Id], references: [id])
+  slotsAsA   TournamentSlot[] @relation("SlotPairA")
+  slotsAsB   TournamentSlot[] @relation("SlotPairB")
+}
+
+model TournamentSlot {
+  id           String  @id @default(cuid())
+  tournamentId String
+  round        Int
+  position     Int
+  pairAId      String
+  pairBId      String? // null = bye
+  matchId      String? @unique
+  winnerPairId String?
+
+  tournament Tournament      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  pairA      TournamentPair  @relation("SlotPairA", fields: [pairAId], references: [id], onDelete: Cascade)
+  pairB      TournamentPair? @relation("SlotPairB", fields: [pairBId], references: [id], onDelete: Cascade)
+  match      Match?          @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, round, position])
+}
