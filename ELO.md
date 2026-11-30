@@ -53,6 +53,13 @@ delta     = K · margen · (resultado − esperado) − penalizaciónDF
 
 ## 6. `eloConfig`
 
+Hay dos niveles, y los dos los edita un **ADMIN** del grupo:
+
+- **`Group.eloConfig`** rige el **histórico** y es la sugerencia para las temporadas nuevas.
+- **`Season.eloConfig`** se precarga con la del grupo al crear la temporada y se puede editar. Solo afecta a esa temporada.
+
+Cualquier cambio de configuración dispara un recálculo completo. Los valores de abajo son los defaults sugeridos.
+
 | Clave | Default | Qué hace |
 |---|---|---|
 | `initialRating` | 1000 | Rating de arranque |

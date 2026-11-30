@@ -20,3 +20,5 @@ export type SeasonResetMode = z.infer<typeof SeasonResetMode>;
 export type RatingChangeKind = z.infer<typeof RatingChangeKind>;
 export type TournamentStatus = z.infer<typeof TournamentStatus>;
 export type PairingMode = z.infer<typeof PairingMode>;
+export const PlayerClaimStatus = z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']);
+export type PlayerClaimStatus = z.infer<typeof PlayerClaimStatus>;

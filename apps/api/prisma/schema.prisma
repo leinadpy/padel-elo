@@ -24,6 +24,10 @@ model User {
   memberships   GroupMember[]
   ownedGroups   Group[]        @relation("GroupOwner")
   players       Player[]
+  claims          PlayerClaim[]  @relation("ClaimUser")
+  claimsDecided   PlayerClaim[]  @relation("ClaimDecider")
+  invitesCreated  PlayerInvite[] @relation("InviteCreator")
+  invitesAccepted PlayerInvite[] @relation("InviteAcceptor")
 }
 
 model RefreshToken {
@@ -50,7 +54,7 @@ model Group {
   timezone    String   @default("UTC") // IANA
   isDemo      Boolean  @default(false) // solo lectura
   ownerId     String
-  eloConfig   Json // ver ELO.md §6
+  eloConfig   Json // ver ELO.md §6: rige el histórico y es la sugerencia para temporadas nuevas
   createdAt   DateTime @default(now())
 
   owner       User          @relation("GroupOwner", fields: [ownerId], references: [id])
@@ -60,6 +64,8 @@ model Group {
   seasons     Season[]
   matches     Match[]
   tournaments Tournament[]
+  claims      PlayerClaim[]
+  invites     PlayerInvite[]
 }
 
 model GroupMember {
@@ -93,6 +99,8 @@ model Player {
   tournamentEntries TournamentEntry[]
   pairsAsPlayer1   TournamentPair[]  @relation("PairPlayer1")
   pairsAsPlayer2   TournamentPair[]  @relation("PairPlayer2")
+  claims           PlayerClaim[]
+  invites          PlayerInvite[]
 
   @@unique([groupId, userId])
   @@index([groupId])
@@ -118,6 +126,9 @@ model Season {
   startDate DateTime // 00:00 en la zona del grupo
   endDate   DateTime // exclusivo
   resetMode String   @default("FULL") // FULL | SOFT
+  // Copia editable de Group.eloConfig al crear la temporada (los defaults son sugerencias).
+  // Cambiarla dispara un recálculo; no afecta al histórico.
+  eloConfig Json
 
   group         Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   matches       Match[]
@@ -125,6 +136,51 @@ model Season {
   ratingChanges RatingChange[]
 
   @@index([groupId, startDate])
+}
+
+// ───────────── Vincular jugadores con cuentas (ROLES.md §3) ─────────────
+
+// El usuario pide "soy yo" sobre un jugador sin cuenta; un ADMIN aprueba o rechaza.
+model PlayerClaim {
+  id          String    @id @default(cuid())
+  groupId     String
+  playerId    String
+  userId      String
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  group     Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  player    Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  user      User   @relation("ClaimUser", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?  @relation("ClaimDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  // Un solo reclamo PENDING por jugador y por usuario: índices parciales en la migración.
+  @@index([groupId, status])
+}
+
+// Un ADMIN invita a una persona a ocupar un jugador concreto: aceptar la invitación lo vincula
+// sin aprobación extra y, si hace falta, la suma al grupo como PLAYER.
+model PlayerInvite {
+  id           String    @id @default(cuid())
+  groupId      String
+  playerId     String
+  tokenHash    String    @unique // SHA-256 del token del link
+  email        String? // opcional: si está, solo esa cuenta puede aceptarla
+  createdById  String
+  expiresAt    DateTime
+  acceptedById String?
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  group      Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  player     Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdBy  User   @relation("InviteCreator", fields: [createdById], references: [id])
+  acceptedBy User?  @relation("InviteAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@index([playerId])
 }
 
 // ───────────── Partidos y ELO ─────────────

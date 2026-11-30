@@ -6,6 +6,8 @@ export interface EngineSeason {
   startDate: Date; // inclusivo
   endDate: Date; // exclusivo
   resetMode: SeasonResetMode;
+  /** Configuración propia de la temporada. Sin ella se usa la del grupo. */
+  config?: EloConfig;
 }
 
 export interface EngineMatch {
@@ -94,6 +96,8 @@ export function computeRatings(input: {
   const changes: EngineRatingChange[] = [];
   const matchSeason = new Map<string, string | null>();
   let seq = 0;
+  /** El histórico usa la config del grupo; cada temporada, la suya si la tiene. */
+  const cfgOf = (season: EngineSeason | null): EloConfig => season?.config ?? config;
 
   const get = (season: EngineSeason | null, playerId: string): EngineRating => {
     const scope = season?.id ?? HISTORIC;
@@ -101,10 +105,12 @@ export function computeRatings(input: {
     if (!byPlayer) state.set(scope, (byPlayer = new Map()));
     let r = byPlayer.get(playerId);
     if (!r) {
-      let start = config.initialRating;
+      const c = cfgOf(season);
+      let start = c.initialRating;
       if (season?.resetMode === 'SOFT') {
+        // Hereda la distancia al inicial del histórico, escalada por el factor de la temporada.
         const hist = state.get(HISTORIC)?.get(playerId)?.rating ?? config.initialRating;
-        start = config.initialRating + (hist - config.initialRating) * config.softResetFactor;
+        start = c.initialRating + (hist - config.initialRating) * c.softResetFactor;
       }
       r = { playerId, seasonId: season?.id ?? null, rating: round2(start), gamesPlayed: 0, wins: 0 };
       byPlayer.set(playerId, r);
@@ -120,9 +126,9 @@ export function computeRatings(input: {
     if (ev.match) {
       const m = ev.match;
       matchSeason.set(m.id, season?.id ?? null);
-      const mult = marginMultiplier(m.games, config.marginWeight);
-
       for (const s of scopes) {
+        const c = cfgOf(s);
+        const mult = marginMultiplier(m.games, c.marginWeight);
         const rows = m.participants.map((p) => ({ p, r: get(s, p.playerId) }));
         const teamAvg = (t: Team) => {
           const xs = rows.filter((x) => x.p.team === t);
@@ -139,12 +145,12 @@ export function computeRatings(input: {
           let k = 0;
           let usedMult = 1;
           let dfPenalty = 0;
-          if (r.gamesPlayed < config.calibrationMatches) {
-            delta = won ? config.calibrationPoints : -config.calibrationPoints;
+          if (r.gamesPlayed < c.calibrationMatches) {
+            delta = won ? c.calibrationPoints : -c.calibrationPoints;
           } else {
-            k = config.kFactor;
+            k = c.kFactor;
             usedMult = mult;
-            dfPenalty = Math.min((p.doubleFaults ?? 0) * config.doubleFaultPenalty, config.maxDoubleFaultPenalty);
+            dfPenalty = Math.min((p.doubleFaults ?? 0) * c.doubleFaultPenalty, c.maxDoubleFaultPenalty);
             delta = k * mult * ((won ? 1 : 0) - expected) - dfPenalty;
           }
           return { r, won, expected, k, usedMult, dfPenalty, delta: round2(delta) };

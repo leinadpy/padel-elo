@@ -89,6 +89,17 @@ describe('computeRatings', () => {
     expect(res.changes.at(-1)!.kind).toBe('TOURNAMENT_BONUS');
   });
 
+  it('una temporada con config propia no cambia el histórico', () => {
+    const seasons = [{
+      id: 's1', startDate: d('2026-01-01'), endDate: d('2026-12-31'), resetMode: 'FULL' as const,
+      config: { ...DEFAULT_ELO_CONFIG, initialRating: 1500, calibrationPoints: 50 },
+    }];
+    const res = computeRatings({ config: DEFAULT_ELO_CONFIG, seasons, matches: [match('2026-05-01', ['a', 'b'], ['c', 'd'], 'A')] });
+    expect(rating(res, 'a', 's1').rating).toBe(1550);
+    expect(rating(res, 'c', 's1').rating).toBe(1450);
+    expect(rating(res, 'a').rating).toBe(1020);
+  });
+
   it('es determinista', () => {
     const ms = [match('2026-01-01', ['a', 'b'], ['c', 'd'], 'A'), match('2026-01-01', ['a', 'c'], ['b', 'd'], 'B')];
     const x = computeRatings({ config: DEFAULT_ELO_CONFIG, seasons: [], matches: ms });
