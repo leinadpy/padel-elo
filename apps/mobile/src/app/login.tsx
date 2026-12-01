@@ -1,7 +1,7 @@
 import { LoginInput } from '@padel-elo/shared';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, H1, Paragraph, Separator, Spinner, Text, XStack, YStack } from 'tamagui';
 import { ErrorText, Field, errorMessage } from '@/components/form';
@@ -34,7 +34,9 @@ export default function LoginScreen() {
     <YStack flex={1} bg="background">
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <YStack flex={1} justify="center" px="6" gap="8" maxW={480} w="100%" self="center">
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          {/* Arriba y no centrado: en pantallas altas el centro deja los campos muy abajo. */}
+          <YStack px="6" pt="12" pb="8" gap="8" maxW={480} w="100%" self="center">
             <YStack gap="2">
               <H1 fontSize={36} lineHeight={40} fontWeight="800">
                 Padel ELO
@@ -108,6 +110,7 @@ export default function LoginScreen() {
               </Paragraph>
             </YStack>
           </YStack>
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </YStack>
