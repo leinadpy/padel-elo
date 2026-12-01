@@ -8,7 +8,8 @@
     "start": "node dist/main.js",
     "test": "vitest run --passWithNoTests",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -32,6 +33,7 @@
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
     "prisma": "^7.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^3.0.0"

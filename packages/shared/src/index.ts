@@ -4,3 +4,4 @@ export * from './elo/config';
 export * from './elo/engine';
 export * from './permissions';
 export * from './auth';
+export * from './api';

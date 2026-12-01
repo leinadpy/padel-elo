@@ -57,7 +57,7 @@ model Group {
   eloConfig   Json // ver ELO.md §6: rige el histórico y es la sugerencia para temporadas nuevas
   createdAt   DateTime @default(now())
 
-  owner       User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  owner       User          @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: NoAction)
   members     GroupMember[]
   players     Player[]
   venues      Venue[]
@@ -177,7 +177,7 @@ model PlayerInvite {
 
   group      Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   player     Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  createdBy  User   @relation("InviteCreator", fields: [createdById], references: [id])
+  createdBy  User   @relation("InviteCreator", fields: [createdById], references: [id], onDelete: NoAction)
   acceptedBy User?  @relation("InviteAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
 
   @@index([playerId])
@@ -219,7 +219,7 @@ model MatchParticipant {
   doubleFaults Int?
 
   match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  player Player @relation(fields: [playerId], references: [id])
+  player Player @relation(fields: [playerId], references: [id], onDelete: NoAction) // sin cascada: los jugadores no se borran; ver groups/delete-group.ts
 
   @@id([matchId, playerId])
 }
@@ -296,7 +296,7 @@ model TournamentEntry {
   playerId     String
 
   tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  player     Player     @relation(fields: [playerId], references: [id])
+  player     Player     @relation(fields: [playerId], references: [id], onDelete: NoAction)
 
   @@id([tournamentId, playerId])
 }
@@ -309,8 +309,8 @@ model TournamentPair {
   wildcard     Boolean @default(false)
 
   tournament Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  player1    Player           @relation("PairPlayer1", fields: [player1Id], references: [id])
-  player2    Player           @relation("PairPlayer2", fields: [player2Id], references: [id])
+  player1    Player           @relation("PairPlayer1", fields: [player1Id], references: [id], onDelete: NoAction)
+  player2    Player           @relation("PairPlayer2", fields: [player2Id], references: [id], onDelete: NoAction)
   slotsAsA   TournamentSlot[] @relation("SlotPairA")
   slotsAsB   TournamentSlot[] @relation("SlotPairB")
 }
