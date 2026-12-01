@@ -13,7 +13,9 @@
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-fastify": "^11.0.0",
+    "@node-rs/argon2": "^2.2.2",
     "@padel-elo/shared": "workspace:*",
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "^7.0.0",
@@ -24,9 +26,14 @@
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
+    "@nestjs/testing": "^11.2.12",
+    "@swc/core": "^1.16.22",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "prisma": "^7.0.0",
     "typescript": "^5.7.0",
+    "unplugin-swc": "^2.0.0",
     "vitest": "^3.0.0"
   }
 }
