@@ -6,7 +6,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "db:up": "docker compose up -d db",
-    "dev:api": "pnpm --filter @padel-elo/api dev"
+    "dev:api": "pnpm --filter @padel-elo/api dev",
+    "dev:mobile": "pnpm --filter @padel-elo/shared build && pnpm --filter @padel-elo/mobile start"
   },
   "devDependencies": {
     "typescript": "^5.7.0"
