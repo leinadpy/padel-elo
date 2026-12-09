@@ -29,7 +29,7 @@ export const MatchInput = z
     const a = m.participants.filter((p) => p.team === 'A').length;
     if (a !== 2) ctx.addIssue({ code: 'custom', message: 'Cada equipo debe tener 2 jugadores' });
     if (m.format === 'ONE_SET' && m.sets.length !== 1)
-      ctx.addIssue({ code: 'custom', message: 'ONE_SET lleva exactamente un set' });
+      ctx.addIssue({ code: 'custom', message: 'Un partido a un set lleva exactamente un set' });
     try {
       matchWinner(m.sets, m.format);
     } catch (e) {
@@ -44,7 +44,16 @@ function setWinner(s: SetScore): Team {
   const lo = Math.min(s.a, s.b);
   const valid = (hi === 6 && lo <= 4) || (hi === 7 && (lo === 5 || lo === 6));
   if (!valid) throw new Error(`Resultado de set inválido: ${s.a}-${s.b}`);
-  return s.a > s.b ? 'A' : 'B';
+  const winner: Team = s.a > s.b ? 'A' : 'B';
+  if (s.tiebreak) {
+    if (lo !== 6) throw new Error(`Solo un set 7-6 lleva tie-break (${s.a}-${s.b})`);
+    const tbHi = Math.max(s.tiebreak.a, s.tiebreak.b);
+    const tbLo = Math.min(s.tiebreak.a, s.tiebreak.b);
+    if (tbHi < 7 || tbHi - tbLo < 2) throw new Error(`Tie-break inválido: ${s.tiebreak.a}-${s.tiebreak.b}`);
+    if ((s.tiebreak.a > s.tiebreak.b ? 'A' : 'B') !== winner)
+      throw new Error('El tie-break lo tiene que ganar quien gana el set');
+  }
+  return winner;
 }
 
 /** Ganador del partido según los sets; valida que el partido esté terminado y sin sets de más. */

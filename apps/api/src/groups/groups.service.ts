@@ -1,10 +1,78 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { GroupRole, GroupSummary, RankingResponse, SeasonResetMode, SeasonSummary } from '@padel-elo/shared';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  DEFAULT_ELO_CONFIG,
+  type CreateGroupInput,
+  type CreatePlayerInput,
+  type GroupRole,
+  type GroupSummary,
+  type PlayerSummary,
+  type RankingResponse,
+  type SeasonResetMode,
+  type SeasonSummary,
+} from '@padel-elo/shared';
+import { randomInt } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+
+/** Sin 0/O ni 1/I/L: el código se dicta y se tipea a mano. */
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const inviteCode = () => Array.from({ length: 8 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
+
+function assertTimezone(tz: string) {
+  try {
+    new Intl.DateTimeFormat('es', { timeZone: tz });
+  } catch {
+    throw new BadRequestException(`Zona horaria inválida: ${tz}`);
+  }
+}
 
 @Injectable()
 export class GroupsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async create(userId: string, input: CreateGroupInput): Promise<GroupSummary> {
+    assertTimezone(input.timezone);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const group = await this.prisma.group.create({
+          data: {
+            name: input.name,
+            description: input.description || null,
+            timezone: input.timezone,
+            inviteCode: inviteCode(),
+            ownerId: userId,
+            eloConfig: DEFAULT_ELO_CONFIG,
+            members: { create: { userId, role: 'ADMIN' } },
+            players: { create: { displayName: user.name, userId } },
+          },
+        });
+        return { id: group.id, name: group.name, description: group.description, isDemo: false, role: 'ADMIN', memberCount: 1 };
+      } catch (e) {
+        // Choque del código de invitación (único): probar con otro.
+        if ((e as { code?: string }).code === 'P2002') continue;
+        throw e;
+      }
+    }
+    throw new ConflictException('No se pudo generar un código de invitación, probá de nuevo');
+  }
+
+  /** Jugadores activos, por nombre. */
+  async players(groupId: string): Promise<PlayerSummary[]> {
+    const players = await this.prisma.player.findMany({
+      where: { groupId, active: true },
+      orderBy: { displayName: 'asc' },
+    });
+    return players.map(toPlayerSummary);
+  }
+
+  async createPlayer(groupId: string, input: CreatePlayerInput): Promise<PlayerSummary> {
+    const clash = await this.prisma.player.findFirst({
+      where: { groupId, active: true, displayName: { equals: input.displayName, mode: 'insensitive' } },
+    });
+    if (clash) throw new ConflictException(`Ya hay un jugador llamado ${clash.displayName}`);
+    const p = await this.prisma.player.create({ data: { groupId, displayName: input.displayName, side: input.side } });
+    return toPlayerSummary(p);
+  }
 
   async myGroups(userId: string): Promise<GroupSummary[]> {
     const memberships = await this.prisma.groupMember.findMany({
@@ -67,4 +135,8 @@ export class GroupsService {
       })),
     };
   }
+}
+
+function toPlayerSummary(p: { id: string; displayName: string; side: string; active: boolean; userId: string | null }): PlayerSummary {
+  return { id: p.id, displayName: p.displayName, side: p.side as PlayerSummary['side'], active: p.active, hasAccount: !!p.userId };
 }

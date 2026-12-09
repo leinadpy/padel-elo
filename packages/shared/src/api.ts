@@ -39,3 +39,32 @@ export interface RankingResponse {
   seasonId: string | null;
   rows: RankingRow[];
 }
+
+export interface PlayerSummary {
+  id: string;
+  displayName: string;
+  side: 'DRIVE' | 'REVES' | 'BOTH';
+  active: boolean;
+  /** Ya está vinculado a una cuenta. */
+  hasAccount: boolean;
+}
+
+export interface MatchPlayer {
+  playerId: string;
+  displayName: string;
+  /** Cambio en el ELO histórico por este partido; null si todavía no se recalculó. */
+  delta: number | null;
+}
+
+export interface MatchSummary {
+  id: string;
+  playedAt: string;
+  format: 'BEST_OF_3' | 'ONE_SET';
+  sets: { a: number; b: number; tiebreak?: { a: number; b: number } }[];
+  winner: 'A' | 'B';
+  teamA: MatchPlayer[];
+  teamB: MatchPlayer[];
+  seasonId: string | null;
+  /** Partido de torneo: se edita desde el cuadro, no desde /matches. */
+  tournamentId: string | null;
+}

@@ -3,6 +3,8 @@ import { AuthModule } from './auth/auth.module';
 import { Public } from './auth/decorators';
 import { GroupsController } from './groups/groups.controller';
 import { GroupsService } from './groups/groups.service';
+import { MatchesController } from './matches/matches.controller';
+import { MatchesService } from './matches/matches.service';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Controller()
@@ -16,7 +18,7 @@ class HealthController {
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [HealthController, GroupsController],
-  providers: [GroupsService],
+  controllers: [HealthController, GroupsController, MatchesController],
+  providers: [GroupsService, MatchesService],
 })
 export class AppModule {}
