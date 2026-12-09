@@ -18,10 +18,19 @@ type MatchRow = Prisma.MatchGetPayload<{ include: typeof matchInclude }>;
 export class MatchesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Últimos partidos del grupo, del más reciente al más viejo. `before` pagina por fecha. */
-  async list(groupId: string, opts: { limit: number; before?: Date }): Promise<MatchSummary[]> {
+  /**
+   * Últimos partidos del grupo, del más reciente al más viejo. Para la página siguiente se pasa
+   * el último recibido: `before` (su fecha) y `beforeId` (desempate entre partidos a la misma hora).
+   */
+  async list(groupId: string, opts: { limit: number; before?: Date; beforeId?: string }): Promise<MatchSummary[]> {
+    const { before, beforeId } = opts;
+    const cursor = before
+      ? beforeId
+        ? { OR: [{ playedAt: { lt: before } }, { playedAt: before, id: { lt: beforeId } }] }
+        : { playedAt: { lt: before } }
+      : {};
     const rows = await this.prisma.match.findMany({
-      where: { groupId, ...(opts.before && { playedAt: { lt: opts.before } }) },
+      where: { groupId, ...cursor },
       include: matchInclude,
       orderBy: [{ playedAt: 'desc' }, { id: 'desc' }],
       take: opts.limit,
@@ -81,7 +90,7 @@ export class MatchesService {
     }, TX_OPTIONS);
   }
 
-  private async get(groupId: string, matchId: string): Promise<MatchSummary> {
+  async get(groupId: string, matchId: string): Promise<MatchSummary> {
     const row = await this.prisma.match.findFirst({ where: { id: matchId, groupId }, include: matchInclude });
     if (!row) throw new NotFoundException('Partido no encontrado');
     return toSummary(row);

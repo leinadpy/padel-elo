@@ -121,6 +121,11 @@ describe('partidos', () => {
     const url = `/groups/${groupId}/matches`;
     const m = (await call(admin.token, 'POST', url, matchBody(id))).json();
 
+    const fetched = await call(admin.token, 'GET', `${url}/${m.id}`);
+    expect(fetched.statusCode).toBe(200);
+    expect(fetched.json()).toEqual(m);
+    expect((await call(admin.token, 'GET', `${url}/no-existe`)).statusCode).toBe(404);
+
     // Invertir el resultado: ahora gana B.
     const edited = await call(admin.token, 'PUT', `${url}/${m.id}`, matchBody(id, [{ a: 3, b: 6 }, { a: 4, b: 6 }]));
     expect(edited.statusCode).toBe(200);
@@ -144,6 +149,21 @@ describe('partidos', () => {
     expect(all.map((m: { playedAt: string }) => m.playedAt.slice(0, 10))).toEqual(['2026-11-15', '2026-11-08', '2026-11-01']);
     const page = (await call(admin.token, 'GET', `${url}?limit=1&before=${encodeURIComponent(all[0].playedAt)}`)).json();
     expect(page.map((m: { playedAt: string }) => m.playedAt.slice(0, 10))).toEqual(['2026-11-08']);
+  });
+
+  it('pagina sin saltear partidos jugados a la misma hora', async () => {
+    const { admin, groupId, id } = await setup();
+    const url = `/groups/${groupId}/matches`;
+    for (let i = 0; i < 5; i++) await call(admin.token, 'POST', url, matchBody(id, undefined, '2026-11-20T23:00:00Z'));
+    const seen: string[] = [];
+    let page: { id: string; playedAt: string }[] = (await call(admin.token, 'GET', `${url}?limit=2`)).json();
+    while (page.length) {
+      seen.push(...page.map((m) => m.id));
+      const last = page.at(-1)!;
+      page = (await call(admin.token, 'GET', `${url}?limit=2&before=${encodeURIComponent(last.playedAt)}&beforeId=${last.id}`)).json();
+    }
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
   });
 
   it('el demo es de solo lectura y sus partidos de torneo no se editan por /matches', async () => {

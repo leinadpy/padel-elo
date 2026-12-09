@@ -8,6 +8,7 @@ import { MatchesService } from './matches.service';
 const ListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
   before: z.coerce.date().optional(),
+  beforeId: z.string().min(1).optional(),
 });
 type ListQuery = z.infer<typeof ListQuery>;
 
@@ -19,6 +20,12 @@ export class MatchesController {
   @RequirePermission('group.view')
   list(@Param('groupId') groupId: string, @Query(new ZodValidationPipe(ListQuery)) query: ListQuery) {
     return this.matches.list(groupId, query);
+  }
+
+  @Get(':matchId')
+  @RequirePermission('group.view')
+  get(@Param('groupId') groupId: string, @Param('matchId') matchId: string) {
+    return this.matches.get(groupId, matchId);
   }
 
   @Post()

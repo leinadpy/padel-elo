@@ -2,10 +2,11 @@ import { can, type GroupSummary, type RankingResponse, type SeasonSummary } from
 import { useQuery } from '@tanstack/react-query';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, RefreshControl } from 'react-native';
+import { FlatList, Pressable, RefreshControl } from 'react-native';
 import { Button, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { DemoBanner } from '@/components/demo-banner';
+import { MatchesList } from '@/components/matches-list';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
@@ -27,6 +28,7 @@ export default function GroupRankingScreen() {
   // Por defecto la temporada en curso; si no hay, la más reciente; si no hay ninguna, el histórico.
   const defaultSeason = seasons.data?.find((s) => s.current) ?? seasons.data?.[0] ?? null;
   const [picked, setPicked] = useState<string | null>(null);
+  const [view, setView] = useState<'ranking' | 'matches'>('ranking');
   const scope = picked ?? (seasons.isSuccess ? (defaultSeason?.id ?? 'historic') : null);
   const seasonId = scope === 'historic' ? null : scope;
 
@@ -61,6 +63,25 @@ export default function GroupRankingScreen() {
       />
       {group?.isDemo && <DemoBanner />}
 
+      <XStack px="4" borderBottomWidth={1} borderColor="border-color" role="tablist">
+        {(['ranking', 'matches'] as const).map((v) => {
+          const selected = view === v;
+          return (
+            <Pressable key={v} role="tab" aria-selected={selected} onPress={() => setView(v)} style={{ flex: 1 }}>
+              <YStack h={48} items="center" justify="center" borderBottomWidth={3} borderColor={selected ? c.accent : 'transparent'}>
+                <Text fontSize={16} fontWeight={selected ? '700' : '500'} color={selected ? c.accent : 'color-10'}>
+                  {v === 'ranking' ? 'Ranking' : 'Partidos'}
+                </Text>
+              </YStack>
+            </Pressable>
+          );
+        })}
+      </XStack>
+
+      {view === 'matches' ? (
+        <MatchesList groupId={groupId} canEdit={canWrite} />
+      ) : (
+      <>
       <XStack px="4" pt="4" pb="2" gap="2" role="tablist">
         {segments.map((s) => {
           const active = scope === s.key;
@@ -102,6 +123,8 @@ export default function GroupRankingScreen() {
             </Text>
           }
         />
+      )}
+      </>
       )}
     </YStack>
   );
