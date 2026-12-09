@@ -1,6 +1,6 @@
-import type { GroupSummary, RankingResponse, SeasonSummary } from '@padel-elo/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { can, type GroupSummary, type RankingResponse, type SeasonSummary } from '@padel-elo/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { Button, Text, XStack, YStack } from 'tamagui';
@@ -9,12 +9,16 @@ import { DemoBanner } from '@/components/demo-banner';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
+import { useAccent } from '@/lib/colors';
 
 /** Pantallas 3 y 4 de la maqueta: ranking de la temporada / histórico. */
 export default function GroupRankingScreen() {
   const { groupId, name } = useLocalSearchParams<{ groupId: string; name?: string }>();
-  const queryClient = useQueryClient();
-  const group = queryClient.getQueryData<GroupSummary[]>(['groups'])?.find((g) => g.id === groupId);
+  const c = useAccent();
+  // Misma query que "Mis grupos": comparte caché y se actualiza sola.
+  const groups = useQuery({ queryKey: ['groups'], queryFn: () => api<GroupSummary[]>('/groups') });
+  const group = groups.data?.find((g) => g.id === groupId);
+  const canWrite = !!group && !group.isDemo && can(group.role, 'match.write');
 
   const seasons = useQuery({
     queryKey: ['groups', groupId, 'seasons'],
@@ -39,7 +43,22 @@ export default function GroupRankingScreen() {
 
   return (
     <YStack flex={1} bg="background">
-      <Stack.Screen options={{ title: group?.name ?? name ?? '' }} />
+      <Stack.Screen
+        options={{
+          title: group?.name ?? name ?? '',
+          headerRight: canWrite
+            ? () => (
+                <Link href={{ pathname: '/group/[groupId]/new-match', params: { groupId } }} asChild>
+                  <Button bg="transparent" borderWidth={0} h={44} w={44} p="0" aria-label="Cargar partido">
+                    <Text fontSize={30} fontWeight="400" color={c.accent}>
+                      +
+                    </Text>
+                  </Button>
+                </Link>
+              )
+            : undefined,
+        }}
+      />
       {group?.isDemo && <DemoBanner />}
 
       <XStack px="4" pt="4" pb="2" gap="2" role="tablist">

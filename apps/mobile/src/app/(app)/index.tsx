@@ -43,6 +43,15 @@ export default function GroupsScreen() {
               Todavía no estás en ningún grupo.
             </Text>
           }
+          ListFooterComponent={
+            inDemo ? undefined : (
+              <Link href="/new-group" asChild>
+                <Button h={48} fontSize={16} fontWeight="600" variant="outlined">
+                  Crear grupo
+                </Button>
+              </Link>
+            )
+          }
           renderItem={({ item: g }) => (
             <Link href={{ pathname: '/group/[groupId]', params: { groupId: g.id, name: g.name } }} asChild>
               <Pressable role="link" aria-label={g.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>

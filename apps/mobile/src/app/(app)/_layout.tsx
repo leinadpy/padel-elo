@@ -13,7 +13,9 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Mis grupos' }} />
-      <Stack.Screen name="group/[groupId]" options={{ title: '' }} />
+      <Stack.Screen name="group/[groupId]/index" options={{ title: '' }} />
+      <Stack.Screen name="group/[groupId]/new-match" options={{ title: 'Cargar partido', presentation: 'modal' }} />
+      <Stack.Screen name="new-group" options={{ title: 'Nuevo grupo', presentation: 'modal' }} />
     </Stack>
   );
 }
