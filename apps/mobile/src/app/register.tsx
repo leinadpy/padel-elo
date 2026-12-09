@@ -1,7 +1,8 @@
 import { RegisterInput } from '@padel-elo/shared';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
-import { Button, Spinner, YStack } from 'tamagui';
+import { Spinner, YStack } from 'tamagui';
+import { PrimaryButton } from '@/components/buttons';
 import { ErrorText, Field, errorMessage } from '@/components/form';
 import { useAuth } from '@/lib/auth';
 
@@ -34,9 +35,9 @@ export default function RegisterScreen() {
           <Field id="email" label="Email" placeholder="tu@email.com" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} />
           <Field id="password" label="Contraseña (mínimo 8 caracteres)" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} onSubmitEditing={submit} />
           <ErrorText>{error}</ErrorText>
-          <Button theme="brand" h={48} fontSize={17} fontWeight="600" disabled={busy} icon={busy ? <Spinner /> : undefined} onPress={submit}>
+          <PrimaryButton h={48} fontSize={17} fontWeight="600" disabled={busy} icon={busy ? <Spinner color="white" /> : undefined} onPress={submit}>
             Crear cuenta
-          </Button>
+          </PrimaryButton>
         </YStack>
       </ScrollView>
     </YStack>

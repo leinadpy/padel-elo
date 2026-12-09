@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Separator, Spinner, Text, XStack, YStack } from 'tamagui';
+import { PrimaryButton } from '@/components/buttons';
 import { ErrorText, Field, errorMessage } from '@/components/form';
 import { useAuth } from '@/lib/auth';
 
@@ -67,17 +68,16 @@ export default function LoginScreen() {
                 onSubmitEditing={() => run('login')}
               />
               <ErrorText>{error}</ErrorText>
-              <Button
-                theme="brand"
+              <PrimaryButton
                 h={48}
                 fontSize={17}
                 fontWeight="600"
                 disabled={busy !== null}
-                icon={busy === 'login' ? <Spinner /> : undefined}
+                icon={busy === 'login' ? <Spinner color="white" /> : undefined}
                 onPress={() => run('login')}
               >
                 Entrar
-              </Button>
+              </PrimaryButton>
               <XStack justify="center" gap="1.5">
                 <Text color="color-10">¿No tenés cuenta?</Text>
                 <Link href="/register">

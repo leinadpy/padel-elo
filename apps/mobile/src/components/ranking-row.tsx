@@ -1,8 +1,10 @@
 import type { RankingRow as Row } from '@padel-elo/shared';
-import { Text, Theme, XStack, YStack } from 'tamagui';
+import { Text, XStack, YStack } from 'tamagui';
+import { useAccent } from '@/lib/colors';
 
 /** Una fila del ranking (maquetas 3 y 4). */
 export function RankingRow({ row }: { row: Row }) {
+  const c = useAccent();
   const losses = row.gamesPlayed - row.wins;
   const pct = row.gamesPlayed ? Math.round((row.wins / row.gamesPlayed) * 100) : 0;
   const delta = row.lastDelta;
@@ -28,9 +30,12 @@ export function RankingRow({ row }: { row: Row }) {
             {row.displayName}
           </Text>
           {row.mine && (
-            <Text fontSize={12} color="color-11" borderWidth={1} borderColor="border-color" rounded="sm" px="1.5">
-              Vos
-            </Text>
+            // El borde va en un contenedor: sobre un Text, Android no lo dibuja.
+            <XStack borderWidth={1} borderColor={c.badgeBorder} rounded="sm" px="1.5">
+              <Text fontSize={12} color={c.badgeText}>
+                Vos
+              </Text>
+            </XStack>
           )}
         </XStack>
         <Text fontSize={14} color="color-10">
@@ -42,11 +47,9 @@ export function RankingRow({ row }: { row: Row }) {
           {row.rating}
         </Text>
         {delta !== null && delta !== 0 && (
-          <Theme name={delta > 0 ? 'green' : 'red'}>
-            <Text fontSize={14} fontWeight="600" color="color-10" fontVariant={['tabular-nums']}>
-              {delta > 0 ? `▲ ${delta}` : `▼ ${-delta}`}
-            </Text>
-          </Theme>
+          <Text fontSize={14} fontWeight="600" color={delta > 0 ? c.up : c.down} fontVariant={['tabular-nums']}>
+            {delta > 0 ? `▲ ${delta}` : `▼ ${-delta}`}
+          </Text>
         )}
       </YStack>
     </XStack>

@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { Button, Text, XStack, YStack } from 'tamagui';
+import { PrimaryButton } from '@/components/buttons';
 import { DemoBanner } from '@/components/demo-banner';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
@@ -44,8 +45,9 @@ export default function GroupRankingScreen() {
       <XStack px="4" pt="4" pb="2" gap="2" role="tablist">
         {segments.map((s) => {
           const active = scope === s.key;
+          const Tab = active ? PrimaryButton : Button;
           return (
-            <Button
+            <Tab
               key={s.key}
               flex={1}
               h={36}
@@ -53,12 +55,11 @@ export default function GroupRankingScreen() {
               fontWeight="600"
               role="tab"
               aria-selected={active}
-              theme={active ? 'brand' : undefined}
               variant={active ? undefined : 'outlined'}
               onPress={() => setPicked(s.key)}
             >
               {s.label}
-            </Button>
+            </Tab>
           );
         })}
       </XStack>
