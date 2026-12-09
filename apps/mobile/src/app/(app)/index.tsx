@@ -2,7 +2,7 @@ import type { GroupRole, GroupSummary } from '@padel-elo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Stack } from 'expo-router';
 import { FlatList, Pressable, RefreshControl } from 'react-native';
-import { Button, Card, Paragraph, Text, XStack, YStack } from 'tamagui';
+import { Button, Card, Text, XStack, YStack } from 'tamagui';
 import { DemoBanner } from '@/components/demo-banner';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
@@ -39,9 +39,9 @@ export default function GroupsScreen() {
           contentContainerStyle={{ padding: 16, gap: 12 }}
           refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} />}
           ListEmptyComponent={
-            <Paragraph text="center" color="color-10" p="6">
+            <Text text="center" color="color-10" p="6">
               Todavía no estás en ningún grupo.
-            </Paragraph>
+            </Text>
           }
           renderItem={({ item: g }) => (
             <Link href={{ pathname: '/group/[groupId]', params: { groupId: g.id, name: g.name } }} asChild>
@@ -51,18 +51,18 @@ export default function GroupsScreen() {
                   <Text fontSize={18} fontWeight="700" shrink={1}>
                     {g.name}
                   </Text>
-                  <Paragraph fontSize={14} color="color-10">
+                  <Text fontSize={14} color="color-10">
                     {ROLE_LABEL[g.role]}
-                  </Paragraph>
+                  </Text>
                 </XStack>
                 {g.description ? (
-                  <Paragraph fontSize={16} lineHeight={22} color="color-11">
+                  <Text fontSize={16} color="color-11">
                     {g.description}
-                  </Paragraph>
+                  </Text>
                 ) : null}
-                <Paragraph fontSize={14} color="color-10">
+                <Text fontSize={14} color="color-10">
                   {g.memberCount} {g.memberCount === 1 ? 'miembro' : 'miembros'}
-                </Paragraph>
+                </Text>
               </Card>
               </Pressable>
             </Link>

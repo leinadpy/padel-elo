@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { Input, Label, Paragraph, Theme, YStack } from 'tamagui';
+import { Input, Label, Text, Theme, YStack } from 'tamagui';
 
 /** Campo de formulario con su etiqueta, accesible y con altura táctil de 44 px. */
 export function Field({
@@ -21,9 +21,9 @@ export function ErrorText({ children }: { children: string | null }) {
   if (!children) return null;
   return (
     <Theme name="red">
-      <Paragraph color="color-11" fontSize={14} role="alert">
+      <Text color="color-11" fontSize={14} role="alert">
         {children}
-      </Paragraph>
+      </Text>
     </Theme>
   );
 }

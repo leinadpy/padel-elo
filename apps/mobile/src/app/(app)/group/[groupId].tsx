@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
-import { Button, Paragraph, XStack, YStack } from 'tamagui';
+import { Button, Text, XStack, YStack } from 'tamagui';
 import { DemoBanner } from '@/components/demo-banner';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
@@ -77,9 +77,9 @@ export default function GroupRankingScreen() {
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={ranking.isRefetching} onRefresh={() => void ranking.refetch()} />}
           ListEmptyComponent={
-            <Paragraph text="center" color="color-10" p="6">
+            <Text text="center" color="color-10" p="6">
               Todavía no hay partidos en este ranking.
-            </Paragraph>
+            </Text>
           }
         />
       )}

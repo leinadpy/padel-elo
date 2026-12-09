@@ -1,5 +1,5 @@
 import type { RankingRow as Row } from '@padel-elo/shared';
-import { Paragraph, Text, Theme, XStack, YStack } from 'tamagui';
+import { Text, Theme, XStack, YStack } from 'tamagui';
 
 /** Una fila del ranking (maquetas 3 y 4). */
 export function RankingRow({ row }: { row: Row }) {
@@ -33,9 +33,9 @@ export function RankingRow({ row }: { row: Row }) {
             </Text>
           )}
         </XStack>
-        <Paragraph fontSize={14} color="color-10">
+        <Text fontSize={14} color="color-10">
           {row.gamesPlayed} PJ · {row.wins}G {losses}P · {pct}%
-        </Paragraph>
+        </Text>
       </YStack>
       <YStack items="flex-end">
         <Text fontSize={20} fontWeight="800" fontVariant={['tabular-nums']}>

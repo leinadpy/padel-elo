@@ -3,7 +3,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, H1, Paragraph, Separator, Spinner, Text, XStack, YStack } from 'tamagui';
+import { Button, Separator, Spinner, Text, XStack, YStack } from 'tamagui';
 import { ErrorText, Field, errorMessage } from '@/components/form';
 import { useAuth } from '@/lib/auth';
 
@@ -38,12 +38,13 @@ export default function LoginScreen() {
           {/* Arriba y no centrado: en pantallas altas el centro deja los campos muy abajo. */}
           <YStack px="6" pt="12" pb="8" gap="8" maxW={480} w="100%" self="center">
             <YStack gap="2">
-              <H1 fontSize={36} lineHeight={40} fontWeight="800">
+              {/* Text y no H1/Paragraph: en Tamagui 3 + config v6 esos calculan un alto de línea enorme. */}
+              <Text role="heading" fontSize={36} fontWeight="800">
                 Padel ELO
-              </H1>
-              <Paragraph fontSize={16} lineHeight={24} color="color-10">
+              </Text>
+              <Text fontSize={16} color="color-10">
                 El ranking de tu grupo de pádel, partido a partido.
-              </Paragraph>
+              </Text>
             </YStack>
 
             <YStack gap="4">
@@ -78,7 +79,7 @@ export default function LoginScreen() {
                 Entrar
               </Button>
               <XStack justify="center" gap="1.5">
-                <Paragraph color="color-10">¿No tenés cuenta?</Paragraph>
+                <Text color="color-10">¿No tenés cuenta?</Text>
                 <Link href="/register">
                   <Text fontWeight="700" color="color">
                     Creala
@@ -89,7 +90,7 @@ export default function LoginScreen() {
 
             <XStack items="center" gap="3" aria-hidden>
               <Separator />
-              <Paragraph color="color-10">o</Paragraph>
+              <Text color="color-10">o</Text>
               <Separator />
             </XStack>
 
@@ -105,9 +106,9 @@ export default function LoginScreen() {
               >
                 Ver demo
               </Button>
-              <Paragraph text="center" fontSize={14} lineHeight={20} color="color-10">
+              <Text text="center" fontSize={14} color="color-10">
                 Un grupo de ejemplo con partidos, temporadas y torneos. Solo lectura, sin cuenta.
-              </Paragraph>
+              </Text>
             </YStack>
           </YStack>
           </ScrollView>
