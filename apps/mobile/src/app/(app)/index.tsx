@@ -7,12 +7,14 @@ import { DemoBanner } from '@/components/demo-banner';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useAccent } from '@/lib/colors';
 
 const ROLE_LABEL: Record<GroupRole, string> = { ADMIN: 'Admin', COLLABORATOR: 'Colaborador', PLAYER: 'Jugador' };
 
 /** Pantalla 2 de la maqueta: mis grupos. */
 export default function GroupsScreen() {
   const { logout } = useAuth();
+  const c = useAccent();
   const groups = useQuery({ queryKey: ['groups'], queryFn: () => api<GroupSummary[]>('/groups') });
   const inDemo = groups.data?.length === 1 && groups.data[0].isDemo;
 
@@ -40,16 +42,23 @@ export default function GroupsScreen() {
           refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} />}
           ListEmptyComponent={
             <Text text="center" color="color-10" p="6">
-              Todavía no estás en ningún grupo.
+              Todavía no estás en ningún grupo. Unite con el código que te pase un admin, o creá uno.
             </Text>
           }
           ListFooterComponent={
             inDemo ? undefined : (
-              <Link href="/new-group" asChild>
-                <Button h={48} fontSize={16} fontWeight="600" variant="outlined">
-                  Crear grupo
-                </Button>
-              </Link>
+              <XStack gap="3">
+                <Link href="/join" asChild>
+                  <Button flex={1} h={48} fontSize={16} fontWeight="600" variant="outlined">
+                    Unirme a un grupo
+                  </Button>
+                </Link>
+                <Link href="/new-group" asChild>
+                  <Button flex={1} h={48} fontSize={16} fontWeight="600" variant="outlined">
+                    Crear grupo
+                  </Button>
+                </Link>
+              </XStack>
             )
           }
           renderItem={({ item: g }) => (
@@ -72,6 +81,11 @@ export default function GroupsScreen() {
                 <Text fontSize={14} color="color-10">
                   {g.memberCount} {g.memberCount === 1 ? 'miembro' : 'miembros'}
                 </Text>
+                {g.pendingClaims > 0 && (
+                  <Text fontSize={14} fontWeight="600" color={c.accent}>
+                    {g.pendingClaims === 1 ? '1 pedido para aprobar' : `${g.pendingClaims} pedidos para aprobar`}
+                  </Text>
+                )}
               </Card>
               </Pressable>
             </Link>

@@ -17,6 +17,8 @@ export default function AppLayout() {
       <Stack.Screen name="group/[groupId]/new-match" options={{ title: 'Cargar partido', presentation: 'modal' }} />
       <Stack.Screen name="group/[groupId]/match/[matchId]" options={{ title: 'Editar partido', presentation: 'modal' }} />
       <Stack.Screen name="new-group" options={{ title: 'Nuevo grupo', presentation: 'modal' }} />
+      <Stack.Screen name="join" options={{ title: 'Unirme a un grupo', presentation: 'modal' }} />
+      <Stack.Screen name="invite/[token]" options={{ title: 'Invitación', presentation: 'modal' }} />
     </Stack>
   );
 }

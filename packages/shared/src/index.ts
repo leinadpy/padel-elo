@@ -6,3 +6,4 @@ export * from './permissions';
 export * from './auth';
 export * from './api';
 export * from './groups';
+export * from './invites';

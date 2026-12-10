@@ -7,14 +7,19 @@ import { Button, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { DemoBanner } from '@/components/demo-banner';
 import { MatchesList } from '@/components/matches-list';
+import { PlayersPanel } from '@/components/players-panel';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAccent } from '@/lib/colors';
 
+const VIEWS = ['ranking', 'matches', 'players'] as const;
+type View = (typeof VIEWS)[number];
+const LABEL: Record<View, string> = { ranking: 'Ranking', matches: 'Partidos', players: 'Jugadores' };
+
 /** Pantallas 3 y 4 de la maqueta: ranking de la temporada / histórico. */
 export default function GroupRankingScreen() {
-  const { groupId, name } = useLocalSearchParams<{ groupId: string; name?: string }>();
+  const { groupId, name, tab } = useLocalSearchParams<{ groupId: string; name?: string; tab?: View }>();
   const c = useAccent();
   // Misma query que "Mis grupos": comparte caché y se actualiza sola.
   const groups = useQuery({ queryKey: ['groups'], queryFn: () => api<GroupSummary[]>('/groups') });
@@ -28,7 +33,7 @@ export default function GroupRankingScreen() {
   // Por defecto la temporada en curso; si no hay, la más reciente; si no hay ninguna, el histórico.
   const defaultSeason = seasons.data?.find((s) => s.current) ?? seasons.data?.[0] ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  const [view, setView] = useState<'ranking' | 'matches'>('ranking');
+  const [view, setView] = useState<View>(tab ?? 'ranking');
   const scope = picked ?? (seasons.isSuccess ? (defaultSeason?.id ?? 'historic') : null);
   const seasonId = scope === 'historic' ? null : scope;
 
@@ -64,13 +69,14 @@ export default function GroupRankingScreen() {
       {group?.isDemo && <DemoBanner />}
 
       <XStack px="4" borderBottomWidth={1} borderColor="border-color" role="tablist">
-        {(['ranking', 'matches'] as const).map((v) => {
+        {VIEWS.map((v) => {
           const selected = view === v;
           return (
             <Pressable key={v} role="tab" aria-selected={selected} onPress={() => setView(v)} style={{ flex: 1 }}>
               <YStack h={48} items="center" justify="center" borderBottomWidth={3} borderColor={selected ? c.accent : 'transparent'}>
                 <Text fontSize={16} fontWeight={selected ? '700' : '500'} color={selected ? c.accent : 'color-10'}>
-                  {v === 'ranking' ? 'Ranking' : 'Partidos'}
+                  {LABEL[v]}
+                  {v === 'players' && group?.pendingClaims ? ` (${group.pendingClaims})` : ''}
                 </Text>
               </YStack>
             </Pressable>
@@ -80,6 +86,8 @@ export default function GroupRankingScreen() {
 
       {view === 'matches' ? (
         <MatchesList groupId={groupId} canEdit={canWrite} />
+      ) : view === 'players' ? (
+        group ? <PlayersPanel group={group} /> : <Loading />
       ) : (
       <>
       <XStack px="4" pt="4" pb="2" gap="2" role="tablist">

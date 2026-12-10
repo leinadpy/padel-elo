@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  can,
   DEFAULT_ELO_CONFIG,
   type CreateGroupInput,
   type CreatePlayerInput,
@@ -15,7 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 /** Sin 0/O ni 1/I/L: el código se dicta y se tipea a mano. */
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const inviteCode = () => Array.from({ length: 8 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
+export const inviteCode = () => Array.from({ length: 8 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
 
 function assertTimezone(tz: string) {
   try {
@@ -46,7 +47,7 @@ export class GroupsService {
             players: { create: { displayName: user.name, userId } },
           },
         });
-        return { id: group.id, name: group.name, description: group.description, isDemo: false, role: 'ADMIN', memberCount: 1 };
+        return (await this.myGroups(userId, group.id))[0];
       } catch (e) {
         // Choque del código de invitación (único): probar con otro.
         if ((e as { code?: string }).code === 'P2002') continue;
@@ -61,8 +62,9 @@ export class GroupsService {
     const players = await this.prisma.player.findMany({
       where: { groupId, active: true },
       orderBy: { displayName: 'asc' },
+      include: { invites: { where: activeInvite(), select: { id: true }, take: 1 } },
     });
-    return players.map(toPlayerSummary);
+    return players.map((p) => ({ ...toPlayerSummary(p), invitePending: p.invites.length > 0 }));
   }
 
   async createPlayer(groupId: string, input: CreatePlayerInput): Promise<PlayerSummary> {
@@ -71,15 +73,24 @@ export class GroupsService {
     });
     if (clash) throw new ConflictException(`Ya hay un jugador llamado ${clash.displayName}`);
     const p = await this.prisma.player.create({ data: { groupId, displayName: input.displayName, side: input.side } });
-    return toPlayerSummary(p);
+    return { ...toPlayerSummary(p), invitePending: false };
   }
 
-  async myGroups(userId: string): Promise<GroupSummary[]> {
+  /** Mis grupos, o uno solo si paso groupId. */
+  async myGroups(userId: string, groupId?: string): Promise<GroupSummary[]> {
     const memberships = await this.prisma.groupMember.findMany({
-      where: { userId },
+      where: { userId, ...(groupId && { groupId }) },
       include: { group: { include: { _count: { select: { members: true } } } } },
       orderBy: { joinedAt: 'asc' },
     });
+    const ids = memberships.map((m) => m.groupId);
+    const adminOf = memberships.filter((m) => can(m.role as GroupRole, 'player.claim.decide')).map((m) => m.groupId);
+    const [mine, claims] = await Promise.all([
+      this.prisma.player.findMany({ where: { userId, groupId: { in: ids } }, select: { id: true, groupId: true } }),
+      this.prisma.playerClaim.groupBy({ by: ['groupId'], where: { groupId: { in: adminOf }, status: 'PENDING' }, _count: true }),
+    ]);
+    const playerBy = new Map(mine.map((p) => [p.groupId, p.id]));
+    const claimsBy = new Map(claims.map((c) => [c.groupId, c._count]));
     return memberships.map((m) => ({
       id: m.group.id,
       name: m.group.name,
@@ -87,6 +98,9 @@ export class GroupsService {
       isDemo: m.group.isDemo,
       role: m.role as GroupRole,
       memberCount: m.group._count.members,
+      inviteCode: can(m.role as GroupRole, 'group.settings') && !m.group.isDemo ? m.group.inviteCode : null,
+      myPlayerId: playerBy.get(m.groupId) ?? null,
+      pendingClaims: claimsBy.get(m.groupId) ?? 0,
     }));
   }
 
@@ -137,6 +151,9 @@ export class GroupsService {
   }
 }
 
-function toPlayerSummary(p: { id: string; displayName: string; side: string; active: boolean; userId: string | null }): PlayerSummary {
+/** Invitación que todavía se puede aceptar. */
+export const activeInvite = (now = new Date()) => ({ acceptedAt: null, revokedAt: null, expiresAt: { gt: now } });
+
+function toPlayerSummary(p: { id: string; displayName: string; side: string; active: boolean; userId: string | null }): Omit<PlayerSummary, 'invitePending'> {
   return { id: p.id, displayName: p.displayName, side: p.side as PlayerSummary['side'], active: p.active, hasAccount: !!p.userId };
 }

@@ -50,3 +50,20 @@ La invitación vence (`expiresAt`), se puede revocar, y deja de valer si el juga
 Hay a lo sumo un reclamo pendiente por jugador y uno por usuario en cada grupo (índices parciales). El usuario puede cancelar el suyo.
 
 Al vincularse, la persona hereda todo el historial y el ELO del jugador: los partidos ya apuntan al `Player`, no al `User`.
+
+## 4. Endpoints
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /groups/join` `{code}` | cualquier usuario | Entra como PLAYER. Idempotente. El demo no acepta código (404). |
+| `POST /groups/:id/invite-code` | ADMIN | Regenera el código; el anterior deja de servir. |
+| `GET /groups/:id/claims` | miembro | Pendientes: todos para un ADMIN, el propio para el resto. |
+| `POST /groups/:id/claims` `{playerId}` | miembro sin jugador | Pide "Soy yo". 409 si ya hay un pedido del usuario o sobre el jugador. |
+| `DELETE /groups/:id/claims/:claimId` | quien lo pidió | Lo cancela. |
+| `POST /groups/:id/claims/:claimId/approve` \| `reject` | ADMIN | Decide. Aprobar vincula y cierra lo que quedó colgado. |
+| `POST /groups/:id/players/:playerId/invites` `{email?}` | ADMIN | Link `padelelo://invite/<token>`, vence a los 7 días. Revoca la invitación anterior del jugador. |
+| `DELETE /groups/:id/players/:playerId/invites` | ADMIN | Revoca la invitación vigente. |
+| `GET /invites/:token` | cualquier usuario | Vista previa. 410 si se usó, se revocó o venció; 403 si es para otro email. |
+| `POST /invites/:token/accept` | cualquier usuario | Vincula y, si hace falta, lo suma al grupo como PLAYER. |
+
+Al vincular un jugador, por cualquier camino: los demás pedidos sobre ese jugador pasan a `REJECTED`, los pedidos pendientes del usuario en el grupo a `CANCELLED`, y las invitaciones abiertas del jugador se revocan. Del token solo se guarda el SHA-256.

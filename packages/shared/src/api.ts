@@ -9,6 +9,12 @@ export interface GroupSummary {
   isDemo: boolean;
   role: GroupRole;
   memberCount: number;
+  /** Código para unirse; solo lo ve un ADMIN (null en el demo). */
+  inviteCode: string | null;
+  /** Jugador vinculado a mi cuenta en este grupo. */
+  myPlayerId: string | null;
+  /** Reclamos esperando aprobación; solo se cuentan para un ADMIN. */
+  pendingClaims: number;
 }
 
 export interface SeasonSummary {
@@ -47,6 +53,8 @@ export interface PlayerSummary {
   active: boolean;
   /** Ya está vinculado a una cuenta. */
   hasAccount: boolean;
+  /** Tiene una invitación vigente sin aceptar. */
+  invitePending: boolean;
 }
 
 export interface MatchPlayer {

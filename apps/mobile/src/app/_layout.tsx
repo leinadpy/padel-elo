@@ -1,14 +1,20 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 import { TamaguiProvider } from 'tamagui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { tamaguiConfig } from '@/tamagui.config';
 
 SplashScreen.preventAutoHideAsync();
+
+// Al volver la app al frente, React Query refresca lo que esté viejo (pedidos nuevos, partidos de otros).
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener('change', (state) => setFocused(state === 'active'));
+  return () => sub.remove();
+});
 
 function RootStack() {
   const { status } = useAuth();
