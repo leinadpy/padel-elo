@@ -13,21 +13,15 @@ import { Alert, Pressable, ScrollView } from 'react-native';
 import { Button, Spinner, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { DateField } from '@/components/date-field';
+import { EloFields, eloIssue, fromEloDraft, sameElo, toEloDraft, type EloDraft } from '@/components/elo-fields';
 import { ErrorText, Field, errorMessage } from '@/components/form';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAccent } from '@/lib/colors';
 import { today } from '@/lib/format';
-import { ELO_FIELDS, RESET_HINT, RESET_LABEL } from '@/lib/seasons';
+import { RESET_HINT, RESET_LABEL } from '@/lib/seasons';
 
 const MODES: SeasonResetMode[] = ['FULL', 'SOFT'];
-type Draft = Record<keyof EloConfig, string>;
-
-const toDraft = (cfg: EloConfig): Draft =>
-  Object.fromEntries(Object.entries(cfg).map(([k, v]) => [k, String(v).replace('.', ',')])) as Draft;
-const fromDraft = (d: Draft) =>
-  Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.trim() === '' ? NaN : Number(v.replace(',', '.'))]));
-
 /** Dos meses desde el día después de la última temporada, o desde hoy si ya terminó. */
 function nextRange(seasons: SeasonSummary[]) {
   const last = seasons[0]?.endDay;
@@ -93,21 +87,18 @@ function SeasonForm({
   const [typedName, setTypedName] = useState<string | null>(season?.name ?? null);
   const name = typedName ?? suggestSeasonName(startDay, endDay);
   const [mode, setMode] = useState<SeasonResetMode>(season?.resetMode ?? 'FULL');
-  const [draft, setDraft] = useState<Draft>(toDraft(season?.eloConfig ?? groupConfig));
-  const [more, setMore] = useState(false);
+  const [draft, setDraft] = useState<EloDraft>(toEloDraft(season?.eloConfig ?? groupConfig));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sameAsGroup = ELO_FIELDS.every((f) => Number(draft[f.key].replace(',', '.')) === groupConfig[f.key]);
-  const fields = ELO_FIELDS.filter((f) => (f.basic || more) && (!f.softOnly || mode === 'SOFT'));
+  const sameAsGroup = sameElo(draft, groupConfig);
 
   async function save() {
     setError(null);
-    const parsed = SeasonInput.safeParse({ name, startDay, endDay, resetMode: mode, eloConfig: fromDraft(draft) });
+    const parsed = SeasonInput.safeParse({ name, startDay, endDay, resetMode: mode, eloConfig: fromEloDraft(draft) });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      const field = ELO_FIELDS.find((f) => f.key === issue.path[1]);
-      return setError(field ? `${field.label}: valor inválido` : issue.message);
+      return setError(eloIssue(issue.path) ?? issue.message);
     }
     setBusy(true);
     try {
@@ -201,36 +192,7 @@ function SeasonForm({
                 : 'Esta temporada usa valores propios. El histórico no cambia.'}
             </Text>
           </YStack>
-          {fields.map((f) => (
-            <YStack key={f.key} gap="1">
-              <Field
-                id={f.key}
-                label={f.label}
-                keyboardType={f.decimal ? 'decimal-pad' : 'number-pad'}
-                value={draft[f.key]}
-                onChangeText={(t) => setDraft((d) => ({ ...d, [f.key]: t }))}
-              />
-              {f.hint && (
-                <Text fontSize={13} color="color-10">
-                  {f.hint}
-                </Text>
-              )}
-            </YStack>
-          ))}
-          <XStack gap="3" flexWrap="wrap">
-            <Button h={44} px="3" bg="transparent" borderWidth={0} onPress={() => setMore((x) => !x)}>
-              <Text fontSize={15} fontWeight="600" color={c.accent}>
-                {more ? 'Menos ajustes' : 'Más ajustes'}
-              </Text>
-            </Button>
-            {!sameAsGroup && (
-              <Button h={44} px="3" bg="transparent" borderWidth={0} onPress={() => setDraft(toDraft(groupConfig))}>
-                <Text fontSize={15} fontWeight="600" color={c.accent}>
-                  Usar los del grupo
-                </Text>
-              </Button>
-            )}
-          </XStack>
+          <EloFields draft={draft} onChange={setDraft} showSoft={mode === 'SOFT'} reset={{ label: 'Usar los del grupo', to: groupConfig }} />
 
           <ErrorText>{error}</ErrorText>
           <PrimaryButton h={48} fontSize={17} fontWeight="600" disabled={busy} icon={busy ? <Spinner color="white" /> : undefined} onPress={save}>

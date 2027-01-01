@@ -100,6 +100,20 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
           </XStack>
         </Pressable>
       </Link>
+      {isAdmin && (
+        <Link href={{ pathname: '/group/[groupId]/settings', params: { groupId } }} asChild>
+          <Pressable role="link" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <XStack items="center" justify="space-between" minH={52} px="4" rounded="xl" borderWidth={1} borderColor="border-color">
+              <Text fontSize={16} fontWeight="600">
+                Ajustes del grupo
+              </Text>
+              <Text fontSize={16} color="color-10">
+                ›
+              </Text>
+            </XStack>
+          </Pressable>
+        </Link>
+      )}
       {isAdmin && group.inviteCode && (
         <Card borderWidth={1} borderColor="border-color" rounded="xl" p="4" gap="2">
           <Text fontSize={14} color="color-10">

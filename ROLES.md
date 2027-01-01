@@ -56,6 +56,9 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 | Ruta | Quién | Qué hace |
 |---|---|---|
 | `POST /groups/join` `{code}` | cualquier usuario | Entra como PLAYER. Idempotente. El demo no acepta código (404). |
+| `PATCH /groups/:id` `{name, description, timezone}` | ADMIN | Si cambia la zona, las temporadas conservan sus días y se recalcula. |
+| `PUT /groups/:id/elo-config` `{eloConfig, applyToSeasons}` | ADMIN | ELO del histórico. Con `applyToSeasons`, también las temporadas que tenían los mismos valores. Recalcula. |
+| `DELETE /groups/:id` | dueño | Borra el grupo con todo su contenido. El demo no (403). |
 | `GET /groups/:id/members` | miembro | Miembros con su rol y su jugador. Admins primero. |
 | `PATCH /groups/:id/members/:userId` `{role}` | ADMIN | Cambia el rol. 409 si es el dueño o si el grupo se quedaría sin admin. |
 | `DELETE /groups/:id/members/:userId` | ADMIN | Expulsa. 409 si es el dueño o el último admin. |

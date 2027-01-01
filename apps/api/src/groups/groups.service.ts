@@ -1,6 +1,12 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  addDays,
   can,
+  dayInZone,
+  parseEloConfig,
+  startOfDayInZone,
+  type UpdateGroupEloInput,
+  type UpdateGroupInput,
   DEFAULT_ELO_CONFIG,
   type CreateGroupInput,
   type CreatePlayerInput,
@@ -11,6 +17,8 @@ import {
 } from '@padel-elo/shared';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { recalculateGroup } from '../ratings/recalculate';
+import { deleteGroup } from './delete-group';
 
 /** Sin 0/O ni 1/I/L: el código se dicta y se tipea a mano. */
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -94,12 +102,75 @@ export class GroupsService {
       name: m.group.name,
       description: m.group.description,
       isDemo: m.group.isDemo,
+      timezone: m.group.timezone,
       role: m.role as GroupRole,
+      isOwner: m.group.ownerId === userId,
       memberCount: m.group._count.members,
       inviteCode: can(m.role as GroupRole, 'group.settings') && !m.group.isDemo ? m.group.inviteCode : null,
       myPlayerId: playerBy.get(m.groupId) ?? null,
       pendingClaims: claimsBy.get(m.groupId) ?? 0,
     }));
+  }
+
+  /**
+   * Nombre, descripción y zona horaria. Si cambia la zona, cada temporada conserva sus días
+   * (del 1/3 al 30/4 sigue siendo eso, ahora en la zona nueva) y se recalcula.
+   */
+  async update(userId: string, groupId: string, input: UpdateGroupInput): Promise<GroupSummary> {
+    assertTimezone(input.timezone);
+    await this.prisma.$transaction(
+      async (tx) => {
+        const before = await tx.group.update({
+          where: { id: groupId },
+          data: { name: input.name, description: input.description || null },
+          select: { timezone: true },
+        });
+        if (before.timezone === input.timezone) return;
+        await tx.group.update({ where: { id: groupId }, data: { timezone: input.timezone } });
+        const seasons = await tx.season.findMany({ where: { groupId } });
+        for (const s of seasons) {
+          const startDay = dayInZone(s.startDate, before.timezone);
+          const endDay = dayInZone(new Date(s.endDate.getTime() - 1), before.timezone);
+          await tx.season.update({
+            where: { id: s.id },
+            data: {
+              startDate: startOfDayInZone(startDay, input.timezone),
+              endDate: startOfDayInZone(addDays(endDay, 1), input.timezone),
+            },
+          });
+        }
+        if (seasons.length) await recalculateGroup(tx, groupId);
+      },
+      { timeout: 60_000 },
+    );
+    return (await this.myGroups(userId, groupId))[0];
+  }
+
+  /** ELO del histórico. Con applyToSeasons, también las temporadas que tenían los valores del grupo. */
+  async updateElo(groupId: string, input: UpdateGroupEloInput) {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const group = await tx.group.findUniqueOrThrow({ where: { id: groupId }, select: { eloConfig: true } });
+        const old = JSON.stringify(parseEloConfig(group.eloConfig));
+        await tx.group.update({ where: { id: groupId }, data: { eloConfig: input.eloConfig } });
+        if (input.applyToSeasons) {
+          const seasons = await tx.season.findMany({ where: { groupId }, select: { id: true, eloConfig: true } });
+          const same = seasons.filter((s) => JSON.stringify(parseEloConfig(s.eloConfig)) === old).map((s) => s.id);
+          if (same.length) await tx.season.updateMany({ where: { id: { in: same } }, data: { eloConfig: input.eloConfig } });
+        }
+        await recalculateGroup(tx, groupId);
+      },
+      { timeout: 60_000 },
+    );
+    return parseEloConfig(input.eloConfig);
+  }
+
+  /** Solo el dueño. Se lleva jugadores, partidos, temporadas y torneos. */
+  async remove(userId: string, groupId: string): Promise<void> {
+    const group = await this.prisma.group.findUniqueOrThrow({ where: { id: groupId }, select: { ownerId: true, isDemo: true } });
+    if (group.isDemo) throw new ForbiddenException('El grupo demo es de solo lectura');
+    if (group.ownerId !== userId) throw new ForbiddenException('Solo el dueño puede borrar el grupo');
+    await this.prisma.$transaction((tx) => deleteGroup(tx, groupId), { timeout: 60_000 });
   }
 
   /** Ranking de una temporada o, sin seasonId, el histórico. Solo jugadores activos. */

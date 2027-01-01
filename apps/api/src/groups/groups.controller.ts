@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { CreateGroupInput, CreatePlayerInput } from '@padel-elo/shared';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { CreateGroupInput, CreatePlayerInput, UpdateGroupEloInput, UpdateGroupInput } from '@padel-elo/shared';
 import { CurrentUser, RequirePermission, type RequestUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { GroupsService } from './groups.service';
@@ -17,6 +17,30 @@ export class GroupsController {
   @Post()
   create(@Body(new ZodValidationPipe(CreateGroupInput)) body: CreateGroupInput, @CurrentUser() user: RequestUser) {
     return this.groups.create(user.id, body);
+  }
+
+  @Patch(':groupId')
+  @RequirePermission('group.settings')
+  update(
+    @Param('groupId') groupId: string,
+    @Body(new ZodValidationPipe(UpdateGroupInput)) body: UpdateGroupInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.groups.update(user.id, groupId, body);
+  }
+
+  @Put(':groupId/elo-config')
+  @RequirePermission('group.eloConfig')
+  updateElo(@Param('groupId') groupId: string, @Body(new ZodValidationPipe(UpdateGroupEloInput)) body: UpdateGroupEloInput) {
+    return this.groups.updateElo(groupId, body);
+  }
+
+  /** Solo el dueño (se chequea adentro): ningún rol alcanza. */
+  @Delete(':groupId')
+  @RequirePermission('group.view')
+  @HttpCode(204)
+  remove(@Param('groupId') groupId: string, @CurrentUser() user: RequestUser) {
+    return this.groups.remove(user.id, groupId);
   }
 
   @Get(':groupId/players')

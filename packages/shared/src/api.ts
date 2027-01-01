@@ -8,7 +8,11 @@ export interface GroupSummary {
   name: string;
   description: string | null;
   isDemo: boolean;
+  /** Zona horaria IANA del grupo. */
+  timezone: string;
   role: GroupRole;
+  /** Soy el dueño: puedo borrar el grupo. */
+  isOwner: boolean;
   memberCount: number;
   /** Código para unirse; solo lo ve un ADMIN (null en el demo). */
   inviteCode: string | null;
