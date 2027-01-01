@@ -10,6 +10,8 @@ import { MembersService } from './members/members.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { SeasonsController } from './seasons/seasons.controller';
 import { SeasonsService } from './seasons/seasons.service';
+import { TournamentsController } from './tournaments/tournaments.controller';
+import { TournamentsService } from './tournaments/tournaments.service';
 
 @Controller()
 class HealthController {
@@ -22,7 +24,7 @@ class HealthController {
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [HealthController, GroupsController, MatchesController, MembersController, InvitesController, SeasonsController],
-  providers: [GroupsService, MatchesService, MembersService, SeasonsService],
+  controllers: [HealthController, GroupsController, MatchesController, MembersController, InvitesController, SeasonsController, TournamentsController],
+  providers: [GroupsService, MatchesService, MembersService, SeasonsService, TournamentsService],
 })
 export class AppModule {}

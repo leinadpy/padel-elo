@@ -76,3 +76,24 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 Al vincular un jugador, por cualquier camino: los demás pedidos sobre ese jugador pasan a `REJECTED`, los pedidos pendientes del usuario en el grupo a `CANCELLED`, y las invitaciones abiertas del jugador se revocan. Del token solo se guarda el SHA-256.
 
 Al salir o ser expulsado, el jugador de esa persona queda en el grupo sin cuenta (con todo su historial) y sus pedidos pendientes pasan a `CANCELLED`. Si vuelve, se vincula de nuevo por invitación o con "Soy yo". Los cambios de roles y salidas se serializan por grupo con un advisory lock, así dos admins degradándose a la vez no dejan el grupo sin admin.
+
+## 5. Torneos relámpago
+
+Eliminación directa por parejas. Los arma y dirige un ADMIN o un COLLABORATOR (`tournament.manage`); cualquier miembro los ve.
+
+1. **Inscripción** (`DRAFT`): nombre, formato (a un set o al mejor de 3), bonus de campeones y subcampeones, y al menos 4 inscriptos. Se puede editar o borrar.
+2. **Sorteo** (`IN_PROGRESS`): las parejas salen `BALANCED` (el mejor con el peor según el ELO histórico), `RANDOM` o `MANUAL`. Con inscriptos impares hace falta un comodín: un jugador del grupo que no está inscripto. El cuadro se completa a la potencia de 2 siguiente; los mejores sembrados pasan directo (bye).
+3. **Resultados**: cada resultado crea un partido normal (cuenta para el ELO) y arma el cruce siguiente cuando sus dos lados tienen ganador. Se puede corregir mientras la ronda siguiente no se jugó.
+4. **Final** (`FINISHED`): campeones y subcampeones suman su bonus en el histórico y en la temporada vigente.
+
+Cancelar un torneo en juego (`CANCELLED`) deja los partidos jugados y no reparte bonus.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /groups/:id/tournaments` | miembro | Del más nuevo al más viejo, con campeones si terminó. |
+| `GET /groups/:id/tournaments/:tid` | miembro | Inscriptos con su ELO, parejas, cuadro y resultados. |
+| `POST /groups/:id/tournaments` `{name, matchFormat, bonusChampion, bonusRunnerUp, playerIds}` | ADMIN, COLLABORATOR | Crea en inscripción. |
+| `PATCH` / `DELETE /groups/:id/tournaments/:tid` | ADMIN, COLLABORATOR | Solo en inscripción (409 si no). |
+| `POST /groups/:id/tournaments/:tid/draw` `{pairingMode, pairs?, wildcardPlayerId?}` | ADMIN, COLLABORATOR | Sortea y arma el cuadro. |
+| `PUT /groups/:id/tournaments/:tid/slots/:slotId/result` `{sets}` | ADMIN, COLLABORATOR | Carga o corrige un cruce. 409 si la ronda siguiente ya se jugó. |
+| `POST /groups/:id/tournaments/:tid/cancel` | ADMIN, COLLABORATOR | Cancela un torneo en juego. |

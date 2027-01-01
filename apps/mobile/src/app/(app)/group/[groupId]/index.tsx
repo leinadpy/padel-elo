@@ -8,14 +8,15 @@ import { PrimaryButton } from '@/components/buttons';
 import { DemoBanner } from '@/components/demo-banner';
 import { MatchesList } from '@/components/matches-list';
 import { PlayersPanel } from '@/components/players-panel';
+import { TournamentsList } from '@/components/tournaments-list';
 import { RankingRow } from '@/components/ranking-row';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAccent } from '@/lib/colors';
 
-const VIEWS = ['ranking', 'matches', 'players'] as const;
+const VIEWS = ['ranking', 'matches', 'tournaments', 'players'] as const;
 type View = (typeof VIEWS)[number];
-const LABEL: Record<View, string> = { ranking: 'Ranking', matches: 'Partidos', players: 'Jugadores' };
+const LABEL: Record<View, string> = { ranking: 'Ranking', matches: 'Partidos', tournaments: 'Torneos', players: 'Jugadores' };
 
 /** Pantallas 3 y 4 de la maqueta: ranking de la temporada / histórico. */
 export default function GroupRankingScreen() {
@@ -80,7 +81,7 @@ export default function GroupRankingScreen() {
           return (
             <Pressable key={v} role="tab" aria-selected={selected} onPress={() => setView(v)} style={{ flex: 1 }}>
               <YStack h={48} items="center" justify="center" borderBottomWidth={3} borderColor={selected ? c.accent : 'transparent'}>
-                <Text fontSize={16} fontWeight={selected ? '700' : '500'} color={selected ? c.accent : 'color-10'}>
+                <Text fontSize={15} fontWeight={selected ? '700' : '500'} color={selected ? c.accent : 'color-10'} numberOfLines={1}>
                   {LABEL[v]}
                   {v === 'players' && group?.pendingClaims ? ` (${group.pendingClaims})` : ''}
                 </Text>
@@ -92,6 +93,8 @@ export default function GroupRankingScreen() {
 
       {view === 'matches' ? (
         <MatchesList groupId={groupId} canEdit={canWrite} />
+      ) : view === 'tournaments' ? (
+        <TournamentsList groupId={groupId} canManage={!!group && !group.isDemo && can(group.role, 'tournament.manage')} />
       ) : view === 'players' ? (
         group ? <PlayersPanel group={group} /> : <Loading />
       ) : (

@@ -1,10 +1,11 @@
-import { MatchInput, matchWinner, type MatchFormat, type MatchSummary, type PlayerSummary, type SetScore } from '@padel-elo/shared';
+import { MatchInput, matchWinner, type MatchFormat, type MatchSummary, type PlayerSummary } from '@padel-elo/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import { Button, Input, Spinner, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { ErrorText, errorMessage } from '@/components/form';
+import { draftsFrom, SetsEditor, setsToSend, type SetDraft } from '@/components/sets-editor';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAccent } from '@/lib/colors';
@@ -12,8 +13,6 @@ import { formatDay } from '@/lib/format';
 
 type Slot = 0 | 1 | 2 | 3; // 0-1 pareja A, 2-3 pareja B
 const SLOTS: Slot[] = [0, 1, 2, 3];
-type SetDraft = { a: string; b: string; tbA: string; tbB: string };
-const emptySet = (): SetDraft => ({ a: '', b: '', tbA: '', tbB: '' });
 /** Cuándo se jugó: días para atrás desde hoy, o la fecha que ya tenía (al editar). */
 type When = number | 'original';
 const DAYS = [
@@ -21,31 +20,6 @@ const DAYS = [
   { label: 'Ayer', days: 1 },
   { label: 'Anteayer', days: 2 },
 ] as const;
-
-const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
-const isTiebreakSet = (s: SetDraft) => {
-  const a = num(s.a), b = num(s.b);
-  return (a === 7 && b === 6) || (a === 6 && b === 7);
-};
-
-/** Convierte el borrador a sets; ignora sets vacíos. */
-function toSets(drafts: SetDraft[]): SetScore[] {
-  return drafts
-    .filter((s) => s.a !== '' || s.b !== '')
-    .map((s) => {
-      const set: SetScore = { a: num(s.a), b: num(s.b) };
-      if (isTiebreakSet(s) && s.tbA !== '' && s.tbB !== '') set.tiebreak = { a: num(s.tbA), b: num(s.tbB) };
-      return set;
-    });
-}
-
-function draftsFrom(match?: MatchSummary): SetDraft[] {
-  const drafts = [emptySet(), emptySet(), emptySet()];
-  match?.sets.forEach((s, i) => {
-    drafts[i] = { a: String(s.a), b: String(s.b), tbA: s.tiebreak ? String(s.tiebreak.a) : '', tbB: s.tiebreak ? String(s.tiebreak.b) : '' };
-  });
-  return drafts;
-}
 
 /** Si la fecha original cae en hoy/ayer/anteayer, se muestra como ese botón; si no, como "original". */
 function whenFrom(match?: MatchSummary): When {
@@ -84,7 +58,7 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
   );
   const [active, setActive] = useState<Slot | null>(initial ? null : 0);
   const [format, setFormat] = useState<MatchFormat>(initial?.format ?? 'BEST_OF_3');
-  const [sets, setSets] = useState<SetDraft[]>(() => draftsFrom(initial));
+  const [sets, setSets] = useState<SetDraft[]>(() => draftsFrom(initial?.sets));
   const [when, setWhen] = useState<When>(() => whenFrom(initial));
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
@@ -129,29 +103,18 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
     }
   }
 
-  // Sets visibles: 1 a un set; 2 al mejor de 3, y el 3.º solo si van 1 a 1.
-  const parsedSets = toSets(sets);
-  const firstTwoSplit = (() => {
-    const two = parsedSets.slice(0, 2);
-    if (two.length < 2) return false;
-    const w = two.map((s) => (s.a > s.b ? 'A' : s.b > s.a ? 'B' : null));
-    return w[0] !== null && w[1] !== null && w[0] !== w[1];
-  })();
-  const visibleSets = format === 'ONE_SET' ? 1 : firstTwoSplit ? 3 : 2;
-  const setsToSend = parsedSets.slice(0, visibleSets);
+  const setsToSendNow = setsToSend(sets, format);
 
   let winnerPreview: string | null = null;
   try {
-    const w = matchWinner(setsToSend, format);
+    const w = matchWinner(setsToSendNow, format);
     const winners = (w === 'A' ? [slots[0], slots[1]] : [slots[2], slots[3]]).map(nameOf).filter(Boolean);
     winnerPreview = winners.length === 2 ? `Ganan ${winners.join(' y ')}` : `Gana la pareja ${w}`;
   } catch {
     // Resultado incompleto: sin vista previa.
   }
 
-  function updateSet(i: number, patch: Partial<SetDraft>) {
-    setSets((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  }
+
 
   async function save() {
     setError(null);
@@ -161,7 +124,7 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
     const parsed = MatchInput.safeParse({
       playedAt: playedAt.toISOString(),
       format,
-      sets: setsToSend,
+      sets: setsToSendNow,
       participants: slots.map((playerId, i) => ({ playerId: playerId!, team: i < 2 ? 'A' : 'B' })),
     });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
@@ -287,53 +250,7 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
 
           {/* Resultado */}
           <YStack gap="2">
-            <XStack gap="3" items="center">
-              <Text w={60} />
-              <Text flex={1} text="center" fontSize={13} fontWeight="700" color="color-10">PAREJA A</Text>
-              <Text flex={1} text="center" fontSize={13} fontWeight="700" color="color-10">PAREJA B</Text>
-            </XStack>
-            {sets.slice(0, visibleSets).map((s, i) => (
-              <YStack key={i} gap="1">
-                <XStack gap="3" items="center">
-                  <Text w={60} fontSize={15} color="color-10">Set {i + 1}</Text>
-                  {(['a', 'b'] as const).map((side) => (
-                    <Input
-                      key={side}
-                      flex={1}
-                      h={52}
-                      fontSize={22}
-                      fontWeight="700"
-                      text="center"
-                      keyboardType="number-pad"
-                      maxLength={1}
-                      value={s[side]}
-                      onChangeText={(v) => updateSet(i, { [side]: v.replace(/\D/g, '') })}
-                      aria-label={`Set ${i + 1}, games pareja ${side.toUpperCase()}`}
-                    />
-                  ))}
-                </XStack>
-                {isTiebreakSet(s) && (
-                  <XStack gap="3" items="center">
-                    <Text w={60} fontSize={13} color="color-10">Tie-break</Text>
-                    {(['tbA', 'tbB'] as const).map((k) => (
-                      <Input
-                        key={k}
-                        flex={1}
-                        h={40}
-                        fontSize={16}
-                        text="center"
-                        keyboardType="number-pad"
-                        maxLength={2}
-                        placeholder="opcional"
-                        value={s[k]}
-                        onChangeText={(v) => updateSet(i, { [k]: v.replace(/\D/g, '') })}
-                        aria-label={`Tie-break set ${i + 1}, pareja ${k === 'tbA' ? 'A' : 'B'}`}
-                      />
-                    ))}
-                  </XStack>
-                )}
-              </YStack>
-            ))}
+            <SetsEditor drafts={sets} format={format} onChange={setSets} />
             {winnerPreview && (
               <Text fontSize={16} fontWeight="600" color={c.up}>
                 {winnerPreview}

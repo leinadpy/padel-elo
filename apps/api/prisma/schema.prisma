@@ -306,6 +306,7 @@ model TournamentPair {
   tournamentId String
   player1Id    String
   player2Id    String
+  seed         Int     @default(0) // 1 = cabeza de serie
   wildcard     Boolean @default(false)
 
   tournament Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)

@@ -167,9 +167,9 @@ export async function seedDemo(prisma: PrismaClient): Promise<{ groupId: string;
   // BALANCED: el mejor con el peor, y así hacia adentro.
   const pairNames: [string, string][] = [['Martín', 'Julieta'], ['Valentina', 'Alex'], ['Sofía', 'Tomás'], ['Camila', 'Diego']];
   const pairs: { id: string }[] = [];
-  for (const [a, b] of pairNames) {
+  for (const [i, [a, b]] of pairNames.entries()) {
     pairs.push(await prisma.tournamentPair.create({
-      data: { tournamentId: tournament.id, player1Id: players.get(a)!.id, player2Id: players.get(b)!.id },
+      data: { tournamentId: tournament.id, seed: i + 1, player1Id: players.get(a)!.id, player2Id: players.get(b)!.id },
     }));
   }
   const pairOf = (id: string) => pairNames[pairs.findIndex((p) => p.id === id)];
