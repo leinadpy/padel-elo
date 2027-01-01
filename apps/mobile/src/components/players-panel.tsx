@@ -19,11 +19,17 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
   const qc = useQueryClient();
   const groupId = group.id;
   const isAdmin = !group.isDemo && can(group.role, 'player.invite');
+  const canEditPlayers = !group.isDemo && can(group.role, 'player.edit');
   const [busy, setBusy] = useState<string | null>(null);
 
   const players = useQuery({
     queryKey: ['groups', groupId, 'players'],
     queryFn: () => api<PlayerSummary[]>(`/groups/${groupId}/players`),
+  });
+  const inactive = useQuery({
+    queryKey: ['groups', groupId, 'players', 'inactive'],
+    queryFn: () => api<PlayerSummary[]>(`/groups/${groupId}/inactive-players`),
+    enabled: canEditPlayers,
   });
   const claims = useQuery({
     queryKey: ['groups', groupId, 'claims'],
@@ -201,6 +207,23 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
       data={players.data}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={header}
+      ListFooterComponent={canEditPlayers && inactive.data?.length ? (
+        <YStack gap="2" pt="5">
+          <Text fontSize={13} fontWeight="700" color="color-10">
+            DADOS DE BAJA
+          </Text>
+          {inactive.data.map((p) => (
+            <Link key={p.id} href={{ pathname: '/group/[groupId]/player-edit/[playerId]', params: { groupId, playerId: p.id } }} asChild>
+              <Pressable role="link" aria-label={`${p.displayName}, dado de baja. Tocá para reactivarlo.`}>
+                <XStack h={48} items="center" justify="space-between">
+                  <Text fontSize={16} color="color-10">{p.displayName}</Text>
+                  <Text fontSize={15} color={c.accent} fontWeight="600">Reactivar ›</Text>
+                </XStack>
+              </Pressable>
+            </Link>
+          ))}
+        </YStack>
+      ) : undefined}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
       refreshControl={
         <RefreshControl
@@ -213,6 +236,8 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
         const pending = busy === `invite:${p.id}` || busy === `claim:${p.id}`;
         return (
           <XStack items="center" gap="3" py="3" minH={56} borderBottomWidth={1} borderColor="border-color">
+            <Link href={{ pathname: '/group/[groupId]/player/[playerId]', params: { groupId, playerId: p.id } }} asChild>
+            <Pressable role="link" style={({ pressed }) => ({ flex: 1, minWidth: 0, opacity: pressed ? 0.6 : 1 })}>
             <YStack flex={1} minW={0} gap="0.5">
               <XStack items="center" gap="2">
                 <Text fontSize={17} fontWeight="600" numberOfLines={1} shrink={1}>
@@ -230,6 +255,8 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
                 {p.hasAccount ? 'Usa la app' : p.invitePending ? 'Sin cuenta · invitación enviada' : 'Sin cuenta'}
               </Text>
             </YStack>
+            </Pressable>
+            </Link>
             {pending ? (
               <Spinner />
             ) : isAdmin && !p.hasAccount ? (

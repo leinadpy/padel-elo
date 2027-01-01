@@ -157,7 +157,13 @@ export default function GroupRankingScreen() {
         <FlatList
           data={ranking.data.rows}
           keyExtractor={(r) => r.playerId}
-          renderItem={({ item }) => <RankingRow row={item} />}
+          renderItem={({ item }) => (
+            <Link href={{ pathname: '/group/[groupId]/player/[playerId]', params: { groupId, playerId: item.playerId } }} asChild>
+              <Pressable role="link" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                <RankingRow row={item} />
+              </Pressable>
+            </Link>
+          )}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={ranking.isRefetching} onRefresh={() => void ranking.refetch()} />}
           ListEmptyComponent={

@@ -46,3 +46,11 @@ export const COMMON_TIMEZONES: { id: string; label: string }[] = [
   { id: 'America/Mexico_City', label: 'México' },
   { id: 'Europe/Madrid', label: 'España' },
 ];
+
+/** Editar un jugador (ADMIN o COLLABORATOR). `active: false` lo da de baja sin borrar su historia. */
+export const UpdatePlayerInput = z.object({
+  displayName: CreatePlayerInput.shape.displayName.optional(),
+  side: PlayerSide.optional(),
+  active: z.boolean().optional(),
+});
+export type UpdatePlayerInput = z.infer<typeof UpdatePlayerInput>;

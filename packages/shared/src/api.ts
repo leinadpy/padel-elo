@@ -86,3 +86,39 @@ export interface MatchSummary {
   /** Partido de torneo: se edita desde el cuadro, no desde /matches. */
   tournamentId: string | null;
 }
+
+export interface PlayerStanding {
+  /** null = histórico. */
+  seasonId: string | null;
+  name: string;
+  current: boolean;
+  rating: number;
+  /** Puesto entre los jugadores activos; null si está dado de baja. */
+  position: number | null;
+  gamesPlayed: number;
+  wins: number;
+}
+
+export interface PlayerHistoryItem {
+  kind: 'MATCH' | 'TOURNAMENT_BONUS';
+  at: string;
+  /** Cambio en el histórico, redondeado. */
+  delta: number;
+  rating: number;
+  matchId: string | null;
+  won: boolean | null;
+  partner: string | null;
+  rivals: string[];
+  sets: { a: number; b: number; tiebreak?: { a: number; b: number } }[] | null;
+  /** Sets vistos desde este jugador: su pareja primero. */
+  mySide: 'A' | 'B' | null;
+  tournamentName: string | null;
+}
+
+export interface PlayerProfile {
+  player: PlayerSummary;
+  /** Histórico primero, después las temporadas de la más nueva a la más vieja. */
+  standings: PlayerStanding[];
+  /** Últimos cambios del histórico, del más nuevo al más viejo. */
+  history: PlayerHistoryItem[];
+}

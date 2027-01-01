@@ -63,6 +63,9 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 | `PATCH /groups/:id/members/:userId` `{role}` | ADMIN | Cambia el rol. 409 si es el dueño o si el grupo se quedaría sin admin. |
 | `DELETE /groups/:id/members/:userId` | ADMIN | Expulsa. 409 si es el dueño o el último admin. |
 | `POST /groups/:id/leave` | miembro | Salir del grupo. El dueño no puede; del demo tampoco (403). |
+| `GET /groups/:id/players/:playerId/profile` | miembro | Ficha: ELO y puesto en el histórico y cada temporada, y sus últimos 30 cambios. |
+| `PATCH /groups/:id/players/:playerId` `{displayName?, side?, active?}` | ADMIN, COLLABORATOR | Renombra o da de baja / reactiva. 409 si el nombre ya existe. |
+| `GET /groups/:id/inactive-players` | ADMIN, COLLABORATOR | Los dados de baja, para reactivarlos. |
 | `POST /groups/:id/invite-code` | ADMIN | Regenera el código; el anterior deja de servir. |
 | `GET /groups/:id/claims` | miembro | Pendientes: todos para un ADMIN, el propio para el resto. |
 | `POST /groups/:id/claims` `{playerId}` | miembro sin jugador | Pide "Soy yo". 409 si ya hay un pedido del usuario o sobre el jugador. |
