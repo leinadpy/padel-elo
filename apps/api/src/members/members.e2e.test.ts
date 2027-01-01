@@ -187,3 +187,70 @@ describe('invitación a un jugador', () => {
     expect((await call(caro.token, 'POST', `/invites/${caroInv}/accept`)).statusCode).toBe(410);
   });
 });
+
+describe('miembros', () => {
+  /** Ana (dueña), Beto vinculado a su jugador, Caro sin jugador. */
+  async function withMembers() {
+    const s = await setup();
+    const beto = await account('Beto');
+    const caro = await account('Caro');
+    for (const u of [beto, caro]) await call(u.token, 'POST', '/groups/join', { code: s.code });
+    const { token } = (await call(s.ana.token, 'POST', `${s.url}/players/${s.id('Beto')}/invites`, {})).json();
+    await call(beto.token, 'POST', `/invites/${token}/accept`);
+    return { ...s, beto, caro };
+  }
+
+  it('lista admins primero, con su jugador y quién es el dueño', async () => {
+    const { ana, beto, url, id } = await withMembers();
+    const list = (await call(beto.token, 'GET', `${url}/members`)).json();
+    expect(list.map((m: { name: string; role: string }) => `${m.name}:${m.role}`)).toEqual(['Ana:ADMIN', 'Beto:PLAYER', 'Caro:PLAYER']);
+    expect(list[0]).toMatchObject({ userId: ana.userId, isOwner: true, isMe: false, playerName: 'Ana' });
+    expect(list[1]).toMatchObject({ playerId: id('Beto'), isMe: true });
+    expect(list[2]).toMatchObject({ playerId: null, playerName: null });
+  });
+
+  it('un ADMIN cambia roles; un PLAYER no; el dueño no se degrada', async () => {
+    const { ana, beto, caro, url } = await withMembers();
+    expect((await call(beto.token, 'PATCH', `${url}/members/${caro.userId}`, { role: 'ADMIN' })).statusCode).toBe(403);
+    expect((await call(ana.token, 'PATCH', `${url}/members/${beto.userId}`, { role: 'COLLABORATOR' })).statusCode).toBe(204);
+    expect((await call(ana.token, 'PATCH', `${url}/members/${beto.userId}`, { role: 'JEFE' })).statusCode).toBe(400);
+    // Beto ya es colaborador: carga jugadores pero no maneja miembros.
+    expect((await call(beto.token, 'POST', `${url}/players`, { displayName: 'Zoe' })).statusCode).toBe(201);
+    expect((await call(beto.token, 'PATCH', `${url}/members/${caro.userId}`, { role: 'ADMIN' })).statusCode).toBe(403);
+
+    expect((await call(ana.token, 'PATCH', `${url}/members/${ana.userId}`, { role: 'PLAYER' })).statusCode).toBe(409);
+    expect((await call(ana.token, 'PATCH', `${url}/members/no-existe`, { role: 'PLAYER' })).statusCode).toBe(404);
+  });
+
+  it('un admin que no es dueño puede degradarse si queda otro admin', async () => {
+    const { ana, caro, url } = await withMembers();
+    await call(ana.token, 'PATCH', `${url}/members/${caro.userId}`, { role: 'ADMIN' });
+    expect((await call(caro.token, 'PATCH', `${url}/members/${caro.userId}`, { role: 'PLAYER' })).statusCode).toBe(204);
+  });
+
+  it('expulsar desvincula su jugador sin borrar el historial', async () => {
+    const { ana, beto, groupId, url, id } = await withMembers();
+    expect((await call(ana.token, 'DELETE', `${url}/members/${beto.userId}`)).statusCode).toBe(204);
+    expect(await myGroup(beto.token, groupId)).toBeUndefined();
+    expect((await call(beto.token, 'GET', `${url}/players`)).statusCode).toBe(404);
+    const p = await prisma.player.findUniqueOrThrow({ where: { id: id('Beto') } });
+    expect(p).toMatchObject({ userId: null, active: true });
+    expect((await call(ana.token, 'DELETE', `${url}/members/${ana.userId}`)).statusCode).toBe(409); // la dueña
+  });
+
+  it('cualquiera puede salir, y se cancelan sus pedidos; la dueña no', async () => {
+    const { ana, caro, url, id } = await withMembers();
+    const claim = (await call(caro.token, 'POST', `${url}/claims`, { playerId: id('Caro') })).json();
+    expect((await call(caro.token, 'POST', `${url}/leave`)).statusCode).toBe(204);
+    expect((await prisma.playerClaim.findUniqueOrThrow({ where: { id: claim.id } })).status).toBe('CANCELLED');
+    expect((await call(ana.token, 'POST', `${url}/leave`)).statusCode).toBe(409);
+  });
+
+  it('del demo no se sale ni se tocan roles', async () => {
+    await seedDemo(prisma);
+    const demo = (await app.inject({ method: 'POST', url: '/auth/demo' })).json();
+    const group = await prisma.group.findFirstOrThrow({ where: { isDemo: true } });
+    expect((await call(demo.accessToken, 'POST', `/groups/${group.id}/leave`)).statusCode).toBe(403);
+    expect((await call(demo.accessToken, 'GET', `/groups/${group.id}/members`)).statusCode).toBe(200);
+  }, 120_000);
+});

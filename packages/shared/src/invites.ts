@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GroupRole } from './enums';
 
 /** Lo que alguien pega en "Unirme a un grupo": el código del grupo o el link de una invitación. */
 export type JoinTarget = { kind: 'code'; code: string } | { kind: 'invite'; token: string } | null;
@@ -58,4 +59,20 @@ export interface InvitePreview {
   expiresAt: string;
   /** El usuario ya es miembro del grupo. */
   alreadyMember: boolean;
+}
+
+export const UpdateMemberInput = z.object({ role: GroupRole });
+export type UpdateMemberInput = z.infer<typeof UpdateMemberInput>;
+
+export interface MemberSummary {
+  userId: string;
+  name: string;
+  role: GroupRole;
+  joinedAt: string;
+  /** Jugador vinculado en este grupo, si tiene. */
+  playerId: string | null;
+  playerName: string | null;
+  /** Dueño del grupo: siempre ADMIN, no se degrada ni se expulsa. */
+  isOwner: boolean;
+  isMe: boolean;
 }

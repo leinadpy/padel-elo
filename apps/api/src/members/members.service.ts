@@ -8,6 +8,7 @@ import {
   type GroupSummary,
   type InviteCreated,
   type InvitePreview,
+  type MemberSummary,
 } from '@padel-elo/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
@@ -173,7 +174,69 @@ export class MembersService {
     return (await this.groups.myGroups(userId, groupId))[0];
   }
 
+  // ---------- Miembros ----------
+
+  /** Admins primero, después colaboradores y jugadores; por nombre dentro de cada rol. */
+  async members(groupId: string, userId: string): Promise<MemberSummary[]> {
+    const group = await this.prisma.group.findUniqueOrThrow({ where: { id: groupId }, select: { ownerId: true } });
+    const [members, players] = await Promise.all([
+      this.prisma.groupMember.findMany({ where: { groupId }, include: { user: { select: { name: true } } } }),
+      this.prisma.player.findMany({ where: { groupId, userId: { not: null } }, select: { id: true, displayName: true, userId: true } }),
+    ]);
+    const playerBy = new Map(players.map((p) => [p.userId, p]));
+    const order: Record<GroupRole, number> = { ADMIN: 0, COLLABORATOR: 1, PLAYER: 2 };
+    return members
+      .map((m) => ({
+        userId: m.userId,
+        name: m.user.name,
+        role: m.role as GroupRole,
+        joinedAt: m.joinedAt.toISOString(),
+        playerId: playerBy.get(m.userId)?.id ?? null,
+        playerName: playerBy.get(m.userId)?.displayName ?? null,
+        isOwner: m.userId === group.ownerId,
+        isMe: m.userId === userId,
+      }))
+      .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name, 'es'));
+  }
+
+  async updateRole(groupId: string, targetId: string, role: GroupRole) {
+    await this.prisma.$transaction(async (tx) => {
+      const member = await this.lockedMember(tx, groupId, targetId);
+      if (member.group.ownerId === targetId && role !== 'ADMIN') throw new ConflictException('El dueño del grupo siempre es admin');
+      if (member.role === 'ADMIN' && role !== 'ADMIN') await this.assertAnotherAdmin(tx, groupId, targetId);
+      await tx.groupMember.update({ where: { id: member.id }, data: { role } });
+    });
+  }
+
+  /** Expulsión (por un ADMIN) o salida voluntaria. El jugador queda, sin cuenta, para no romper el historial. */
+  async removeMember(groupId: string, targetId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const member = await this.lockedMember(tx, groupId, targetId);
+      if (member.group.ownerId === targetId) throw new ConflictException('El dueño no puede salir del grupo');
+      if (member.role === 'ADMIN') await this.assertAnotherAdmin(tx, groupId, targetId);
+      await tx.player.updateMany({ where: { groupId, userId: targetId }, data: { userId: null } });
+      await tx.playerClaim.updateMany({ where: { groupId, userId: targetId, status: 'PENDING' }, data: { status: 'CANCELLED', decidedAt: new Date() } });
+      await tx.groupMember.delete({ where: { id: member.id } });
+    });
+  }
+
   // ---------- Internos ----------
+
+  /** Serializa los cambios de roles del grupo: dos admins degradándose a la vez no dejan el grupo sin admin. */
+  private async lockedMember(tx: Tx, groupId: string, userId: string) {
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${'members:' + groupId}))`;
+    const member = await tx.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+      include: { group: { select: { ownerId: true } } },
+    });
+    if (!member) throw new NotFoundException('No es miembro del grupo');
+    return member;
+  }
+
+  private async assertAnotherAdmin(tx: Tx, groupId: string, exceptUserId: string) {
+    const others = await tx.groupMember.count({ where: { groupId, role: 'ADMIN', userId: { not: exceptUserId } } });
+    if (!others) throw new ConflictException('El grupo tiene que quedar con al menos un admin');
+  }
 
   private async usableInvite(db: Tx, userId: string, token: string) {
     const invite = await db.playerInvite.findUnique({

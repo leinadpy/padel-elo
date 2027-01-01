@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ClaimInput, CreateInviteInput, JoinGroupInput, type GroupRole } from '@padel-elo/shared';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { ClaimInput, CreateInviteInput, JoinGroupInput, UpdateMemberInput, type GroupRole } from '@padel-elo/shared';
 import { CurrentMembership, CurrentUser, RequirePermission, type RequestUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { MembersService } from './members.service';
@@ -13,6 +13,39 @@ export class MembersController {
   @HttpCode(200)
   join(@Body(new ZodValidationPipe(JoinGroupInput)) body: JoinGroupInput, @CurrentUser() user: RequestUser) {
     return this.members.join(user.id, body.code);
+  }
+
+  @Get(':groupId/members')
+  @RequirePermission('group.view')
+  list(@Param('groupId') groupId: string, @CurrentUser() user: RequestUser) {
+    return this.members.members(groupId, user.id);
+  }
+
+  @Patch(':groupId/members/:userId')
+  @RequirePermission('member.manage')
+  @HttpCode(204)
+  async updateRole(
+    @Param('groupId') groupId: string,
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(UpdateMemberInput)) body: UpdateMemberInput,
+  ) {
+    await this.members.updateRole(groupId, userId, body.role);
+  }
+
+  @Delete(':groupId/members/:userId')
+  @RequirePermission('member.manage')
+  @HttpCode(204)
+  async expel(@Param('groupId') groupId: string, @Param('userId') userId: string) {
+    await this.members.removeMember(groupId, userId);
+  }
+
+  /** Cualquier miembro puede irse, salvo el dueño. El demo no se abandona: se sale cerrando sesión. */
+  @Post(':groupId/leave')
+  @RequirePermission('group.view')
+  @HttpCode(204)
+  async leave(@Param('groupId') groupId: string, @CurrentUser() user: RequestUser, @CurrentMembership() m: { group: { isDemo: boolean } }) {
+    if (m.group.isDemo) throw new ForbiddenException('El grupo demo es de solo lectura');
+    await this.members.removeMember(groupId, user.id);
   }
 
   @Post(':groupId/invite-code')

@@ -1,7 +1,8 @@
 import { can, type ClaimSummary, type GroupSummary, type InviteCreated, type PlayerSummary } from '@padel-elo/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Alert, FlatList, RefreshControl, Share } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, Share } from 'react-native';
 import { Button, Card, Spinner, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { errorMessage } from '@/components/form';
@@ -87,6 +88,18 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
 
   const header = (
     <YStack gap="3" pt="4" pb="2">
+      <Link href={{ pathname: '/group/[groupId]/members', params: { groupId } }} asChild>
+        <Pressable role="link" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <XStack items="center" justify="space-between" minH={52} px="4" rounded="xl" borderWidth={1} borderColor="border-color">
+            <Text fontSize={16} fontWeight="600">
+              Miembros del grupo
+            </Text>
+            <Text fontSize={16} color="color-10">
+              {group.memberCount}  ›
+            </Text>
+          </XStack>
+        </Pressable>
+      </Link>
       {isAdmin && group.inviteCode && (
         <Card borderWidth={1} borderColor="border-color" rounded="xl" p="4" gap="2">
           <Text fontSize={14} color="color-10">

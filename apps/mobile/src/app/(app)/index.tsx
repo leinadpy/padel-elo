@@ -1,4 +1,4 @@
-import type { GroupRole, GroupSummary } from '@padel-elo/shared';
+import type { GroupSummary } from '@padel-elo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Stack } from 'expo-router';
 import { FlatList, Pressable, RefreshControl } from 'react-native';
@@ -8,8 +8,7 @@ import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAccent } from '@/lib/colors';
-
-const ROLE_LABEL: Record<GroupRole, string> = { ADMIN: 'Admin', COLLABORATOR: 'Colaborador', PLAYER: 'Jugador' };
+import { ROLE_LABEL } from '@/lib/roles';
 
 /** Pantalla 2 de la maqueta: mis grupos. */
 export default function GroupsScreen() {

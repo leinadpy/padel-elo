@@ -56,6 +56,10 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 | Ruta | Quién | Qué hace |
 |---|---|---|
 | `POST /groups/join` `{code}` | cualquier usuario | Entra como PLAYER. Idempotente. El demo no acepta código (404). |
+| `GET /groups/:id/members` | miembro | Miembros con su rol y su jugador. Admins primero. |
+| `PATCH /groups/:id/members/:userId` `{role}` | ADMIN | Cambia el rol. 409 si es el dueño o si el grupo se quedaría sin admin. |
+| `DELETE /groups/:id/members/:userId` | ADMIN | Expulsa. 409 si es el dueño o el último admin. |
+| `POST /groups/:id/leave` | miembro | Salir del grupo. El dueño no puede; del demo tampoco (403). |
 | `POST /groups/:id/invite-code` | ADMIN | Regenera el código; el anterior deja de servir. |
 | `GET /groups/:id/claims` | miembro | Pendientes: todos para un ADMIN, el propio para el resto. |
 | `POST /groups/:id/claims` `{playerId}` | miembro sin jugador | Pide "Soy yo". 409 si ya hay un pedido del usuario o sobre el jugador. |
@@ -67,3 +71,5 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 | `POST /invites/:token/accept` | cualquier usuario | Vincula y, si hace falta, lo suma al grupo como PLAYER. |
 
 Al vincular un jugador, por cualquier camino: los demás pedidos sobre ese jugador pasan a `REJECTED`, los pedidos pendientes del usuario en el grupo a `CANCELLED`, y las invitaciones abiertas del jugador se revocan. Del token solo se guarda el SHA-256.
+
+Al salir o ser expulsado, el jugador de esa persona queda en el grupo sin cuenta (con todo su historial) y sus pedidos pendientes pasan a `CANCELLED`. Si vuelve, se vincula de nuevo por invitación o con "Soy yo". Los cambios de roles y salidas se serializan por grupo con un advisory lock, así dos admins degradándose a la vez no dejan el grupo sin admin.
