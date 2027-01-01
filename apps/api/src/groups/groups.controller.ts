@@ -31,12 +31,6 @@ export class GroupsController {
     return this.groups.createPlayer(groupId, body);
   }
 
-  @Get(':groupId/seasons')
-  @RequirePermission('group.view')
-  seasons(@Param('groupId') groupId: string) {
-    return this.groups.seasons(groupId);
-  }
-
   /** ?seasonId=<id> para una temporada; sin él, el histórico. */
   @Get(':groupId/ranking')
   @RequirePermission('group.view')

@@ -8,8 +8,6 @@ import {
   type GroupSummary,
   type PlayerSummary,
   type RankingResponse,
-  type SeasonResetMode,
-  type SeasonSummary,
 } from '@padel-elo/shared';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -101,18 +99,6 @@ export class GroupsService {
       inviteCode: can(m.role as GroupRole, 'group.settings') && !m.group.isDemo ? m.group.inviteCode : null,
       myPlayerId: playerBy.get(m.groupId) ?? null,
       pendingClaims: claimsBy.get(m.groupId) ?? 0,
-    }));
-  }
-
-  async seasons(groupId: string, now = new Date()): Promise<SeasonSummary[]> {
-    const seasons = await this.prisma.season.findMany({ where: { groupId }, orderBy: { startDate: 'desc' } });
-    return seasons.map((s) => ({
-      id: s.id,
-      name: s.name,
-      startDate: s.startDate.toISOString(),
-      endDate: s.endDate.toISOString(),
-      resetMode: s.resetMode as SeasonResetMode,
-      current: s.startDate <= now && now < s.endDate,
     }));
   }
 

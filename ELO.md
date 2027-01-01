@@ -12,6 +12,16 @@ Cada grupo lleva **dos ELO** por jugador:
 
 Un partido fuera de toda temporada solo impacta en el histórico.
 
+Las temporadas de un grupo no se superponen. Un ADMIN las maneja con días de calendario en la zona horaria del grupo (`Group.timezone`). `startDay` y `endDay` son el primer y el último día incluidos. En la base se guardan como instantes: `startDate` a las 00:00 del primer día y `endDate` a las 00:00 del día siguiente al último.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /groups/:id/seasons` | miembro | De la más nueva a la más vieja, con días, `eloConfig` y cantidad de partidos. |
+| `GET /groups/:id/elo-config` | miembro | `eloConfig` del grupo: la sugerencia para una temporada nueva. |
+| `POST /groups/:id/seasons` `{name, startDay, endDay, resetMode, eloConfig}` | ADMIN | Crea y recalcula. 409 si se superpone. |
+| `PATCH /groups/:id/seasons/:seasonId` (mismo cuerpo) | ADMIN | Edita. Recalcula solo si cambian fechas, reset o `eloConfig`. |
+| `DELETE /groups/:id/seasons/:seasonId` | ADMIN | Borra y recalcula. Sus partidos siguen contando en el histórico. |
+
 ## 2. Rating inicial
 
 Todo jugador arranca en **1000** (`initialRating`).

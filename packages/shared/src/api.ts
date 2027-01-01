@@ -1,3 +1,4 @@
+import type { EloConfig } from './elo/config';
 import type { GroupRole, SeasonResetMode } from './enums';
 
 /** Respuestas de la API compartidas con la app. */
@@ -22,9 +23,14 @@ export interface SeasonSummary {
   name: string;
   startDate: string;
   endDate: string;
+  /** Primer y último día incluidos, en la zona del grupo (YYYY-MM-DD). */
+  startDay: string;
+  endDay: string;
   resetMode: SeasonResetMode;
   /** La fecha actual cae dentro de la temporada. */
   current: boolean;
+  eloConfig: EloConfig;
+  matchCount: number;
 }
 
 export interface RankingRow {

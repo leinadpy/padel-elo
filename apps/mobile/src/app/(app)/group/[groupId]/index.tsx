@@ -2,7 +2,7 @@ import { can, type GroupSummary, type RankingResponse, type SeasonSummary } from
 import { useQuery } from '@tanstack/react-query';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView } from 'react-native';
 import { Button, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { DemoBanner } from '@/components/demo-banner';
@@ -34,7 +34,9 @@ export default function GroupRankingScreen() {
   const defaultSeason = seasons.data?.find((s) => s.current) ?? seasons.data?.[0] ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const [view, setView] = useState<View>(tab ?? 'ranking');
-  const scope = picked ?? (seasons.isSuccess ? (defaultSeason?.id ?? 'historic') : null);
+  // Si la temporada elegida se borró, volver a la de por defecto.
+  const pickedOk = picked === 'historic' || seasons.data?.some((s) => s.id === picked) ? picked : null;
+  const scope = pickedOk ?? (seasons.isSuccess ? (defaultSeason?.id ?? 'historic') : null);
   const seasonId = scope === 'historic' ? null : scope;
 
   const ranking = useQuery({
@@ -43,10 +45,14 @@ export default function GroupRankingScreen() {
     enabled: scope !== null,
   });
 
+  // La en curso primero, después el resto de la más nueva a la más vieja, y el histórico al final.
+  const others = (seasons.data ?? []).filter((s) => s.id !== defaultSeason?.id);
   const segments = [
     ...(defaultSeason ? [{ key: defaultSeason.id, label: defaultSeason.name }] : []),
     { key: 'historic', label: 'Histórico' },
+    ...others.map((s) => ({ key: s.id, label: s.name })),
   ];
+  const canSeasons = !!group && !group.isDemo && can(group.role, 'season.manage');
 
   return (
     <YStack flex={1} bg="background">
@@ -90,26 +96,52 @@ export default function GroupRankingScreen() {
         group ? <PlayersPanel group={group} /> : <Loading />
       ) : (
       <>
-      <XStack px="4" pt="4" pb="2" gap="2" role="tablist">
-        {segments.map((s) => {
-          const active = scope === s.key;
-          const Tab = active ? PrimaryButton : Button;
-          return (
-            <Tab
-              key={s.key}
-              flex={1}
-              h={36}
-              fontSize={15}
-              fontWeight="600"
-              role="tab"
-              aria-selected={active}
-              variant={active ? undefined : 'outlined'}
-              onPress={() => setPicked(s.key)}
-            >
-              {s.label}
-            </Tab>
-          );
-        })}
+      <XStack items="center" pt="4" pb="2" pr="2">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingLeft: 16, paddingRight: 8 }}
+      >
+        <XStack gap="2" role="tablist">
+          {segments.map((s) => {
+            const active = scope === s.key;
+            const Tab = active ? PrimaryButton : Button;
+            return (
+              <Tab
+                key={s.key}
+                h={36}
+                px="4"
+                minW={120}
+                fontSize={15}
+                fontWeight="600"
+                role="tab"
+                aria-selected={active}
+                variant={active ? undefined : 'outlined'}
+                onPress={() => setPicked(s.key)}
+              >
+                {s.label}
+              </Tab>
+            );
+          })}
+        </XStack>
+      </ScrollView>
+        {(canSeasons || (seasons.data?.length ?? 0) > 0) && (
+          <Link
+            href={
+              seasons.data?.length
+                ? { pathname: '/group/[groupId]/seasons', params: { groupId } }
+                : { pathname: '/group/[groupId]/season/[seasonId]', params: { groupId, seasonId: 'new' } }
+            }
+            asChild
+          >
+            <Button h={36} px="3" bg="transparent" borderWidth={0}>
+              <Text fontSize={15} fontWeight="600" color={c.accent}>
+                {seasons.data?.length ? 'Todas ›' : '+ Temporada'}
+              </Text>
+            </Button>
+          </Link>
+        )}
       </XStack>
 
       {seasons.isError ? (

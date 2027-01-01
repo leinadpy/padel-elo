@@ -16,6 +16,8 @@ export default function AppLayout() {
       <Stack.Screen name="group/[groupId]/index" options={{ title: '' }} />
       <Stack.Screen name="group/[groupId]/members" options={{ title: 'Miembros' }} />
       <Stack.Screen name="group/[groupId]/member/[userId]" options={{ title: 'Miembro', presentation: 'modal' }} />
+      <Stack.Screen name="group/[groupId]/seasons" options={{ title: 'Temporadas' }} />
+      <Stack.Screen name="group/[groupId]/season/[seasonId]" options={{ title: 'Temporada', presentation: 'modal' }} />
       <Stack.Screen name="group/[groupId]/new-match" options={{ title: 'Cargar partido', presentation: 'modal' }} />
       <Stack.Screen name="group/[groupId]/match/[matchId]" options={{ title: 'Editar partido', presentation: 'modal' }} />
       <Stack.Screen name="new-group" options={{ title: 'Nuevo grupo', presentation: 'modal' }} />
