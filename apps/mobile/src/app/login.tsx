@@ -7,10 +7,13 @@ import { Button, Separator, Spinner, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
 import { ErrorText, Field, errorMessage } from '@/components/form';
 import { useAuth } from '@/lib/auth';
+import { useAccent } from '@/lib/colors';
+import { usePendingInvite } from '@/lib/pending-invite';
 
 /** Pantalla 1 de la maqueta: login + "Ver demo". */
 export default function LoginScreen() {
   const { login, enterDemo } = useAuth();
+  const c = useAccent();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'login' | 'demo' | null>(null);
@@ -31,6 +34,8 @@ export default function LoginScreen() {
     }
   }
 
+  const invited = !!usePendingInvite();
+
   return (
     <YStack flex={1} bg="background">
       <SafeAreaView style={{ flex: 1 }}>
@@ -47,6 +52,17 @@ export default function LoginScreen() {
                 El ranking de tu grupo de pádel, partido a partido.
               </Text>
             </YStack>
+
+            {invited && (
+              <YStack p="4" rounded="xl" bg={c.bannerBg} gap="1">
+                <Text fontSize={16} fontWeight="700" color={c.bannerTitle}>
+                  Tenés una invitación
+                </Text>
+                <Text fontSize={15} color={c.bannerText}>
+                  Entrá o creá tu cuenta y te llevamos a aceptarla.
+                </Text>
+              </YStack>
+            )}
 
             <YStack gap="4">
               <Field

@@ -1,11 +1,12 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 import { TamaguiProvider } from 'tamagui';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { setPendingInvite, usePendingInvite } from '@/lib/pending-invite';
 import { tamaguiConfig } from '@/tamagui.config';
 
 SplashScreen.preventAutoHideAsync();
@@ -16,8 +17,25 @@ focusManager.setEventListener((setFocused) => {
   return () => sub.remove();
 });
 
+/**
+ * Un link de invitación abierto sin sesión cae en el login (Stack.Protected) y se perdería.
+ * Apenas la persona entra o crea su cuenta, la llevamos a la invitación.
+ */
+function useResumeInvite(status: 'loading' | 'signedOut' | 'signedIn') {
+  const token = usePendingInvite();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (status !== 'signedIn' || !token) return;
+    setPendingInvite(null);
+    // Con sesión, el router ya abrió el link solo.
+    if (pathname === `/invite/${token}`) return;
+    setTimeout(() => router.push({ pathname: '/invite/[token]', params: { token } }), 0);
+  }, [status, token, pathname]);
+}
+
 function RootStack() {
   const { status } = useAuth();
+  useResumeInvite(status);
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();

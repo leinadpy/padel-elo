@@ -4,17 +4,18 @@ import { useMemo, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import { Button, Input, Spinner, Text, XStack, YStack } from 'tamagui';
 import { PrimaryButton } from '@/components/buttons';
+import { DateField } from '@/components/date-field';
 import { ErrorText, errorMessage } from '@/components/form';
 import { draftsFrom, SetsEditor, setsToSend, type SetDraft } from '@/components/sets-editor';
 import { LoadError, Loading } from '@/components/states';
 import { api } from '@/lib/api';
 import { useAccent } from '@/lib/colors';
-import { formatDay } from '@/lib/format';
+import { dayToDate, formatDay, today } from '@/lib/format';
 
 type Slot = 0 | 1 | 2 | 3; // 0-1 pareja A, 2-3 pareja B
 const SLOTS: Slot[] = [0, 1, 2, 3];
-/** Cuándo se jugó: días para atrás desde hoy, o la fecha que ya tenía (al editar). */
-type When = number | 'original';
+/** Cuándo se jugó: días para atrás desde hoy, la fecha que ya tenía (al editar) u otro día elegido. */
+type When = number | 'original' | { day: string };
 const DAYS = [
   { label: 'Hoy', days: 0 },
   { label: 'Ayer', days: 1 },
@@ -32,6 +33,14 @@ function whenFrom(match?: MatchSummary): When {
     if (played.getTime() >= from && played.getTime() < from + 86_400_000) return d.days;
   }
   return 'original';
+}
+
+/** Ese día, a la hora actual (como "Ayer"); nunca en el futuro. */
+function atCurrentTime(day: string): Date {
+  const d = dayToDate(day);
+  const now = new Date();
+  d.setHours(now.getHours(), now.getMinutes(), 0, 0);
+  return d > now ? now : d;
 }
 
 export interface MatchFormProps {
@@ -120,7 +129,11 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
     setError(null);
     if (slots.some((s) => !s)) return setError('Elegí los 4 jugadores.');
     const playedAt =
-      when === 'original' && initial ? new Date(initial.playedAt) : new Date(Date.now() - (when as number) * 86_400_000);
+      when === 'original' && initial
+        ? new Date(initial.playedAt)
+        : typeof when === 'object'
+          ? atCurrentTime(when.day)
+          : new Date(Date.now() - (when as number) * 86_400_000);
     const parsed = MatchInput.safeParse({
       playedAt: playedAt.toISOString(),
       format,
@@ -272,6 +285,12 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
                 );
               })}
             </XStack>
+            <DateField
+              label="Otro día"
+              value={typeof when === 'object' ? when.day : today()}
+              maximumDate={new Date()}
+              onChange={(day) => setWhen({ day })}
+            />
           </YStack>
 
           <ErrorText>{error}</ErrorText>

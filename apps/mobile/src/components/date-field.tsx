@@ -4,7 +4,19 @@ import { Label, Text, XStack, YStack } from 'tamagui';
 import { dateToDay, dayToDate, formatCalendarDay } from '@/lib/format';
 
 /** Elegir un día de calendario (YYYY-MM-DD) con el selector nativo. */
-export function DateField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (day: string) => void; disabled?: boolean }) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  disabled,
+  maximumDate,
+}: {
+  label: string;
+  value: string;
+  onChange: (day: string) => void;
+  disabled?: boolean;
+  maximumDate?: Date;
+}) {
   if (Platform.OS === 'ios') {
     return (
       <XStack items="center" justify="space-between" minH={44}>
@@ -16,6 +28,7 @@ export function DateField({ label, value, onChange, disabled }: { label: string;
           mode="date"
           display="compact"
           locale="es-AR"
+          maximumDate={maximumDate}
           disabled={disabled}
           onChange={(_, d) => d && onChange(dateToDay(d))}
         />
@@ -26,6 +39,7 @@ export function DateField({ label, value, onChange, disabled }: { label: string;
     DateTimePickerAndroid.open({
       value: dayToDate(value),
       mode: 'date',
+      maximumDate,
       onChange: (e, d) => {
         if (e.type === 'set' && d) onChange(dateToDay(d));
       },
