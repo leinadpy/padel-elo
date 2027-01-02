@@ -28,6 +28,21 @@ model User {
   claimsDecided   PlayerClaim[]  @relation("ClaimDecider")
   invitesCreated  PlayerInvite[] @relation("InviteCreator")
   invitesAccepted PlayerInvite[] @relation("InviteAcceptor")
+  pushTokens      PushToken[]
+}
+
+/// Un dispositivo que recibe notificaciones (token de Expo). Se borra al cerrar sesión
+/// o cuando Expo avisa que ya no existe (DeviceNotRegistered).
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model RefreshToken {

@@ -1,4 +1,4 @@
-import { MatchInput, matchWinner, type MatchFormat, type MatchSummary, type PlayerSummary } from '@padel-elo/shared';
+import { MatchInput, matchWinner, type MatchFormat, type MatchSummary, type PlayerSummary, type VenueSummary } from '@padel-elo/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
@@ -62,6 +62,11 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
     queryFn: () => api<PlayerSummary[]>(`/groups/${groupId}/players`),
   });
 
+  const venues = useQuery({
+    queryKey: ['groups', groupId, 'venues'],
+    queryFn: () => api<VenueSummary[]>(`/groups/${groupId}/venues`),
+  });
+
   const [slots, setSlots] = useState<(string | null)[]>(() =>
     initial ? [...initial.teamA, ...initial.teamB].map((p) => p.playerId) : [null, null, null, null],
   );
@@ -69,6 +74,9 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
   const [format, setFormat] = useState<MatchFormat>(initial?.format ?? 'BEST_OF_3');
   const [sets, setSets] = useState<SetDraft[]>(() => draftsFrom(initial?.sets));
   const [when, setWhen] = useState<When>(() => whenFrom(initial));
+  /** undefined = todavía no eligió: en un partido nuevo se propone la cancha más usada. */
+  const [venuePick, setVenuePick] = useState<string | null | undefined>(initial ? (initial.venue?.id ?? null) : undefined);
+  const venueId = venuePick === undefined ? (venues.data?.[0]?.id ?? null) : venuePick;
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
@@ -137,6 +145,7 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
     const parsed = MatchInput.safeParse({
       playedAt: playedAt.toISOString(),
       format,
+      venueId: venueId ?? undefined,
       sets: setsToSendNow,
       participants: slots.map((playerId, i) => ({ playerId: playerId!, team: i < 2 ? 'A' : 'B' })),
     });
@@ -292,6 +301,24 @@ export function MatchForm({ groupId, initial, submitLabel, onSubmit, onDelete }:
               onChange={(day) => setWhen({ day })}
             />
           </YStack>
+
+          {/* Cancha: solo si el grupo cargó alguna */}
+          {!!venues.data?.length && (
+            <YStack gap="2">
+              <Text fontSize={13} fontWeight="700" color="color-10">DÓNDE</Text>
+              <XStack flexWrap="wrap" gap="2" role="radiogroup" aria-label="Cancha">
+                {[{ id: null, name: 'Sin cancha' }, ...venues.data].map((v) => {
+                  const selected = venueId === v.id;
+                  const Btn = selected ? PrimaryButton : Button;
+                  return (
+                    <Btn key={v.id ?? 'none'} h={40} px="3" fontSize={15} fontWeight="600" variant={selected ? undefined : 'outlined'} role="radio" aria-checked={selected} onPress={() => setVenuePick(v.id)}>
+                      {v.name}
+                    </Btn>
+                  );
+                })}
+              </XStack>
+            </YStack>
+          )}
 
           <ErrorText>{error}</ErrorText>
           <PrimaryButton h={52} fontSize={17} fontWeight="700" disabled={busy !== null} icon={busy === 'save' ? <Spinner color="white" /> : undefined} onPress={save}>

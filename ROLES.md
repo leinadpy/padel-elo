@@ -21,7 +21,7 @@ Un usuario puede estar en varios grupos, con un rol distinto en cada uno (`Group
 | Aprobar o rechazar reclamos de jugadores | ✅ | ❌ | ❌ |
 | Borrar el grupo o transferirlo | solo el dueño (`Group.ownerId`) | | |
 
-- El dueño siempre es ADMIN.
+- El dueño siempre es ADMIN. Puede pasarle el grupo a cualquier miembro, que queda como ADMIN; el dueño anterior sigue como ADMIN.
 - El grupo nunca se queda sin ADMIN: degradar o expulsar al último responde 409.
 - El grupo demo (`isDemo`) es de solo lectura para todos.
 
@@ -59,6 +59,7 @@ Al vincularse, la persona hereda todo el historial y el ELO del jugador: los par
 | `PATCH /groups/:id` `{name, description, timezone}` | ADMIN | Si cambia la zona, las temporadas conservan sus días y se recalcula. |
 | `PUT /groups/:id/elo-config` `{eloConfig, applyToSeasons}` | ADMIN | ELO del histórico. Con `applyToSeasons`, también las temporadas que tenían los mismos valores. Recalcula. |
 | `DELETE /groups/:id` | dueño | Borra el grupo con todo su contenido. El demo no (403). |
+| `POST /groups/:id/transfer` `{userId}` | dueño | Pasa el grupo a otro miembro, que queda como ADMIN. 403 si no sos el dueño; 409 si sos vos. |
 | `GET /groups/:id/members` | miembro | Miembros con su rol y su jugador. Admins primero. |
 | `PATCH /groups/:id/members/:userId` `{role}` | ADMIN | Cambia el rol. 409 si es el dueño o si el grupo se quedaría sin admin. |
 | `DELETE /groups/:id/members/:userId` | ADMIN | Expulsa. 409 si es el dueño o el último admin. |
@@ -80,7 +81,37 @@ Al vincular un jugador, por cualquier camino: los demás pedidos sobre ese jugad
 
 Al salir o ser expulsado, el jugador de esa persona queda en el grupo sin cuenta (con todo su historial) y sus pedidos pendientes pasan a `CANCELLED`. Si vuelve, se vincula de nuevo por invitación o con "Soy yo". Los cambios de roles y salidas se serializan por grupo con un advisory lock, así dos admins degradándose a la vez no dejan el grupo sin admin.
 
-## 5. Torneos relámpago
+## 5. Canchas
+
+Dónde se jugó cada partido (`Match.venueId`, opcional). No afecta el ELO. Las gestiona un ADMIN o un COLLABORATOR (`venue.manage`). Al cargar un partido nuevo, la app propone la cancha más usada.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /groups/:id/venues` | miembro | Las más usadas primero, con su cantidad de partidos. |
+| `POST /groups/:id/venues` `{name, address?}` | ADMIN, COLLABORATOR | 409 si ya hay una con ese nombre (sin distinguir mayúsculas). |
+| `PATCH /groups/:id/venues/:vid` `{name, address?}` | ADMIN, COLLABORATOR | Renombra o cambia la dirección. |
+| `DELETE /groups/:id/venues/:vid` | ADMIN, COLLABORATOR | Sus partidos quedan, sin cancha. |
+
+## 6. Notificaciones
+
+Avisos push por el servicio de Expo (`exp.host`). Se mandan después de guardar y nunca frenan ni rompen la acción: si Expo falla, solo queda en el log. Un token que Expo da por muerto (`DeviceNotRegistered`) se borra.
+
+| Qué pasó | A quién le llega |
+|---|---|
+| Partido nuevo (también de torneo) | A los jugadores del partido con cuenta, menos quien lo cargó: resultado visto desde cada uno y su delta. |
+| Pedido "Soy yo" | A los ADMIN del grupo. |
+| Pedido aprobado o rechazado | A quien lo pidió. |
+| Sorteo de un torneo | A cada inscripto con cuenta, con su pareja. |
+| Grupo transferido | Al nuevo dueño. |
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `PUT /me/push-token` `{token}` | cualquier usuario | Registra el teléfono. Si el token era de otra cuenta (otra sesión en el mismo teléfono), pasa a esta. |
+| `DELETE /me/push-token` `{token}` | cualquier usuario | La app lo llama al cerrar sesión. |
+
+La app registra el teléfono al entrar, salvo en el demo. Necesita un proyecto de EAS (`extra.eas.projectId` en `app.json`) y una build propia: Expo Go para Android no recibe push. Sin eso, la app no pide permiso y sigue funcionando igual. `EXPO_ACCESS_TOKEN` en la API es opcional (solo si se activa la seguridad de push en EAS).
+
+## 7. Torneos relámpago
 
 Eliminación directa por parejas. Los arma y dirige un ADMIN o un COLLABORATOR (`tournament.manage`); cualquier miembro los ve.
 

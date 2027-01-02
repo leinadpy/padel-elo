@@ -1,6 +1,6 @@
-import { can, type ClaimSummary, type GroupSummary, type InviteCreated, type PlayerSummary } from '@padel-elo/shared';
+import { can, type ClaimSummary, type GroupSummary, type PlayerSummary } from '@padel-elo/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, RefreshControl, Share } from 'react-native';
 import { Button, Card, Spinner, Text, XStack, YStack } from 'tamagui';
@@ -71,15 +71,7 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
   }
 
   function invite(p: PlayerSummary) {
-    void run(`invite:${p.id}`, async () => {
-      const inv = await api<InviteCreated>(`/groups/${groupId}/players/${p.id}/invites`, { method: 'POST', body: '{}' });
-      await Share.share({
-        message:
-          `Te invito a «${group.name}» en Padel ELO para que te quedes con tu ELO como ${inv.playerName}.\n\n` +
-          `Abrí este link: ${inv.link}\n\n` +
-          'Si no abre, copialo y pegalo en «Unirme a un grupo». Vence en 7 días.',
-      });
-    });
+    router.push({ pathname: '/group/[groupId]/invite-player/[playerId]', params: { groupId, playerId: p.id } });
   }
 
   function claim(p: PlayerSummary) {
@@ -120,6 +112,18 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
           </Pressable>
         </Link>
       )}
+      <Link href={{ pathname: '/group/[groupId]/venues', params: { groupId } }} asChild>
+        <Pressable role="link" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <XStack items="center" justify="space-between" minH={52} px="4" rounded="xl" borderWidth={1} borderColor="border-color">
+            <Text fontSize={16} fontWeight="600">
+              Canchas
+            </Text>
+            <Text fontSize={16} color="color-10">
+              ›
+            </Text>
+          </XStack>
+        </Pressable>
+      </Link>
       {isAdmin && group.inviteCode && (
         <Card borderWidth={1} borderColor="border-color" rounded="xl" p="4" gap="2">
           <Text fontSize={14} color="color-10">
@@ -236,8 +240,10 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
         const pending = busy === `invite:${p.id}` || busy === `claim:${p.id}`;
         return (
           <XStack items="center" gap="3" py="3" minH={56} borderBottomWidth={1} borderColor="border-color">
+            {/* El flex va en un contenedor propio: Link asChild pisa el style del Pressable. */}
+            <YStack flex={1} minW={0}>
             <Link href={{ pathname: '/group/[groupId]/player/[playerId]', params: { groupId, playerId: p.id } }} asChild>
-            <Pressable role="link" style={({ pressed }) => ({ flex: 1, minWidth: 0, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable role="link" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
             <YStack flex={1} minW={0} gap="0.5">
               <XStack items="center" gap="2">
                 <Text fontSize={17} fontWeight="600" numberOfLines={1} shrink={1}>
@@ -257,6 +263,7 @@ export function PlayersPanel({ group }: { group: GroupSummary }) {
             </YStack>
             </Pressable>
             </Link>
+            </YStack>
             {pending ? (
               <Spinner />
             ) : isAdmin && !p.hasAccount ? (

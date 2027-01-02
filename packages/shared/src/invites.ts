@@ -76,3 +76,7 @@ export interface MemberSummary {
   isOwner: boolean;
   isMe: boolean;
 }
+
+/** Solo el dueño: pasa el grupo a otro miembro, que queda como ADMIN. */
+export const TransferOwnershipInput = z.object({ userId: z.string().min(1) });
+export type TransferOwnershipInput = z.infer<typeof TransferOwnershipInput>;

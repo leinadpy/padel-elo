@@ -2,6 +2,7 @@ import type { AuthUser, LoginInput, RegisterInput } from '@padel-elo/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, authCall, logoutCall, refreshSession, setSignedOutHandler } from './api';
+import { unregisterPush } from './push';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register: (input) => signIn(authCall('/auth/register', input)),
       enterDemo: () => signIn(authCall('/auth/demo')),
       logout: async () => {
+        await unregisterPush();
         await logoutCall();
         signOutLocal();
       },

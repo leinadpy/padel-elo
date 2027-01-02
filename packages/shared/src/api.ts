@@ -85,6 +85,7 @@ export interface MatchSummary {
   seasonId: string | null;
   /** Partido de torneo: se edita desde el cuadro, no desde /matches. */
   tournamentId: string | null;
+  venue: { id: string; name: string } | null;
 }
 
 export interface PlayerStanding {

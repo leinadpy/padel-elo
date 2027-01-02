@@ -17,6 +17,7 @@ import {
 } from '@padel-elo/shared';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { recalculateGroup } from '../ratings/recalculate';
 
 type Tx = Prisma.TransactionClient;
@@ -50,7 +51,10 @@ function toSummary(t: SummaryRow): TournamentSummary {
  */
 @Injectable()
 export class TournamentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async list(groupId: string): Promise<TournamentSummary[]> {
     const rows = await this.prisma.tournament.findMany({ where: { groupId }, include: summaryInclude, orderBy: { createdAt: 'desc' } });
@@ -152,7 +156,7 @@ export class TournamentsService {
     }, TX);
   }
 
-  async draw(groupId: string, id: string, input: DrawInput, rand: () => number = Math.random): Promise<TournamentDetail> {
+  async draw(groupId: string, id: string, userId: string, input: DrawInput, rand: () => number = Math.random): Promise<TournamentDetail> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${'tournament:' + id}))`;
       const t = await this.draft(tx, groupId, id);
@@ -200,12 +204,14 @@ export class TournamentsService {
       });
       await this.advance(tx, id, roundCount(created.length));
     }, TX);
+    this.notifications.tournamentDrawn(groupId, id, userId);
     return this.get(groupId, id);
   }
 
   /** Carga o corrige el resultado de un cruce. Corregir no se puede si la ronda siguiente ya se jugó. */
   async result(groupId: string, id: string, slotId: string, userId: string, input: SlotResultInput): Promise<TournamentDetail> {
-    await this.prisma.$transaction(async (tx) => {
+    const newMatchId = await this.prisma.$transaction(async (tx) => {
+      let created: string | null = null;
       await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${'tournament:' + id}))`;
       const t = await tx.tournament.findFirst({ where: { id, groupId }, include: { pairs: true } });
       if (!t) throw new NotFoundException('Torneo no encontrado');
@@ -252,6 +258,7 @@ export class TournamentsService {
           },
         });
         await tx.tournamentSlot.update({ where: { id: slot.id }, data: { matchId: match.id } });
+        created = match.id;
       }
       await tx.tournamentSlot.update({ where: { id: slot.id }, data: { winnerPairId } });
 
@@ -265,7 +272,9 @@ export class TournamentsService {
         await this.advance(tx, id, rounds);
       }
       await recalculateGroup(tx, groupId);
+      return created;
     }, TX);
+    if (newMatchId) this.notifications.matchLoaded(groupId, newMatchId, userId);
     return this.get(groupId, id);
   }
 

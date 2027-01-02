@@ -42,8 +42,13 @@ export class TournamentsController {
   @Post(':id/draw')
   @RequirePermission('tournament.manage')
   @HttpCode(200)
-  draw(@Param('groupId') groupId: string, @Param('id') id: string, @Body(new ZodValidationPipe(DrawInput)) body: DrawInput) {
-    return this.tournaments.draw(groupId, id, body);
+  draw(
+    @Param('groupId') groupId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(DrawInput)) body: DrawInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.tournaments.draw(groupId, id, user.id, body);
   }
 
   @Put(':id/slots/:slotId/result')

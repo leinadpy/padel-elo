@@ -7,6 +7,7 @@ import { AppState, useColorScheme } from 'react-native';
 import { TamaguiProvider } from 'tamagui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { setPendingInvite, usePendingInvite } from '@/lib/pending-invite';
+import { usePush } from '@/lib/push';
 import { tamaguiConfig } from '@/tamagui.config';
 
 SplashScreen.preventAutoHideAsync();
@@ -34,8 +35,10 @@ function useResumeInvite(status: 'loading' | 'signedOut' | 'signedIn') {
 }
 
 function RootStack() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   useResumeInvite(status);
+  // El demo es una cuenta compartida: no recibe avisos.
+  usePush(status === 'signedIn' && !!user && !user.email.endsWith('@demo.invalid'));
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();

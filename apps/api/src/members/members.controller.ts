@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { ClaimInput, CreateInviteInput, JoinGroupInput, UpdateMemberInput, type GroupRole } from '@padel-elo/shared';
+import { ClaimInput, CreateInviteInput, JoinGroupInput, TransferOwnershipInput, UpdateMemberInput, type GroupRole } from '@padel-elo/shared';
 import { CurrentMembership, CurrentUser, RequirePermission, type RequestUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { MembersService } from './members.service';
@@ -46,6 +46,18 @@ export class MembersController {
   async leave(@Param('groupId') groupId: string, @CurrentUser() user: RequestUser, @CurrentMembership() m: { group: { isDemo: boolean } }) {
     if (m.group.isDemo) throw new ForbiddenException('El grupo demo es de solo lectura');
     await this.members.removeMember(groupId, user.id);
+  }
+
+  /** Solo el dueño (se chequea adentro): ningún rol alcanza. */
+  @Post(':groupId/transfer')
+  @RequirePermission('group.view')
+  @HttpCode(204)
+  async transfer(
+    @Param('groupId') groupId: string,
+    @Body(new ZodValidationPipe(TransferOwnershipInput)) body: TransferOwnershipInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    await this.members.transferOwnership(groupId, user.id, body.userId);
   }
 
   @Post(':groupId/invite-code')

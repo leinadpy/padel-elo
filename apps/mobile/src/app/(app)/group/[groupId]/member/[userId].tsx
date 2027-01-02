@@ -1,4 +1,4 @@
-import type { GroupRole, MemberSummary } from '@padel-elo/shared';
+import type { GroupRole, GroupSummary, MemberSummary } from '@padel-elo/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -24,6 +24,8 @@ export default function MemberScreen() {
     queryFn: () => api<MemberSummary[]>(`/groups/${groupId}/members`),
   });
   const member = members.data?.find((m) => m.userId === userId);
+  const groups = useQuery({ queryKey: ['groups'], queryFn: () => api<GroupSummary[]>('/groups') });
+  const group = groups.data?.find((g) => g.id === groupId);
   const [role, setRole] = useState<GroupRole | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,32 @@ export default function MemberScreen() {
               } else {
                 await done();
               }
+            } catch (e) {
+              setError(errorMessage(e));
+              setBusy(false);
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  function transfer() {
+    if (!member || !group) return;
+    Alert.alert(
+      `¿Pasarle ${group.name} a ${member.name}?`,
+      `El grupo pasa a ser de ${member.name}, que queda como admin y va a poder borrarlo o pasárselo a otra persona. Vos seguís como admin, pero no lo podés deshacer.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Pasárselo',
+          style: 'destructive',
+          onPress: async () => {
+            setError(null);
+            setBusy(true);
+            try {
+              await api(`/groups/${groupId}/transfer`, { method: 'POST', body: JSON.stringify({ userId }) });
+              await done();
             } catch (e) {
               setError(errorMessage(e));
               setBusy(false);
@@ -141,6 +169,13 @@ export default function MemberScreen() {
           <PrimaryButton h={48} fontSize={17} fontWeight="600" disabled={busy} icon={busy ? <Spinner color="white" /> : undefined} onPress={save}>
             Guardar
           </PrimaryButton>
+          {group?.isOwner && !member.isMe && (
+            <Button h={48} fontSize={16} variant="outlined" disabled={busy} onPress={transfer}>
+              <Text fontSize={16} fontWeight="600">
+                Pasarle el grupo
+              </Text>
+            </Button>
+          )}
           <Button h={48} fontSize={16} variant="outlined" disabled={busy} onPress={expel}>
             <Text fontSize={16} fontWeight="600" color={c.down}>
               {member.isMe ? 'Salir del grupo' : 'Sacar del grupo'}

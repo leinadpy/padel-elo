@@ -19,6 +19,9 @@ export default function AppLayout() {
       <Stack.Screen name="group/[groupId]/settings" options={{ title: 'Ajustes del grupo' }} />
       <Stack.Screen name="group/[groupId]/player/[playerId]" options={{ title: 'Jugador' }} />
       <Stack.Screen name="group/[groupId]/player-edit/[playerId]" options={{ title: 'Editar jugador', presentation: 'modal' }} />
+      <Stack.Screen name="group/[groupId]/venues" options={{ title: 'Canchas' }} />
+      <Stack.Screen name="group/[groupId]/venue/[venueId]" options={{ title: 'Cancha', presentation: 'modal' }} />
+      <Stack.Screen name="group/[groupId]/invite-player/[playerId]" options={{ title: 'Invitar', presentation: 'modal' }} />
       <Stack.Screen name="group/[groupId]/seasons" options={{ title: 'Temporadas' }} />
       <Stack.Screen name="group/[groupId]/season/[seasonId]" options={{ title: 'Temporada', presentation: 'modal' }} />
       <Stack.Screen name="group/[groupId]/tournament/[tournamentId]" options={{ title: 'Torneo' }} />

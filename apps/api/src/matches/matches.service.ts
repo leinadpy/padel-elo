@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { matchWinner, type MatchInput, type MatchSummary, type SetScore } from '@padel-elo/shared';
 import type { Prisma } from '../generated/prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { recalculateGroup } from '../ratings/recalculate';
 
@@ -10,13 +11,17 @@ const TX_OPTIONS = { timeout: 30_000 } as const;
 
 const matchInclude = {
   participants: { include: { player: { select: { displayName: true } } } },
+  venue: { select: { id: true, name: true } },
   ratingChanges: { where: { seasonId: null, kind: 'MATCH' }, select: { playerId: true, delta: true } },
 } satisfies Prisma.MatchInclude;
 type MatchRow = Prisma.MatchGetPayload<{ include: typeof matchInclude }>;
 
 @Injectable()
 export class MatchesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /**
    * Últimos partidos del grupo, del más reciente al más viejo. Para la página siguiente se pasa
@@ -56,6 +61,7 @@ export class MatchesService {
       await recalculateGroup(tx, groupId);
       return match.id;
     }, TX_OPTIONS);
+    this.notifications.matchLoaded(groupId, id, userId);
     return this.get(groupId, id);
   }
 
@@ -142,5 +148,6 @@ function toSummary(m: MatchRow): MatchSummary {
     teamB: team('B'),
     seasonId: m.seasonId,
     tournamentId: m.tournamentId,
+    venue: m.venue,
   };
 }

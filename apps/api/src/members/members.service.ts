@@ -13,6 +13,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
 import { activeInvite, GroupsService, inviteCode } from '../groups/groups.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const INVITE_TTL_DAYS = 7;
@@ -30,6 +31,7 @@ export class MembersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly groups: GroupsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------- Código del grupo ----------
@@ -91,6 +93,7 @@ export class MembersService {
         data: { groupId, playerId, userId },
         include: { user: { select: { name: true } } },
       });
+      this.notifications.claimRequested(groupId, c.id);
       return { id: c.id, playerId, playerName: player.displayName, userName: c.user.name, createdAt: c.createdAt.toISOString(), mine: true };
     } catch (e) {
       // Índices parciales: otro pedido pendiente entró en paralelo.
@@ -122,6 +125,7 @@ export class MembersService {
       // link() canceló los pedidos del usuario, este incluido: lo marco aprobado.
       await tx.playerClaim.update({ where: { id: claim.id }, data: { status: 'APPROVED', ...decided } });
     });
+    this.notifications.claimDecided(groupId, claimId);
   }
 
   // ---------- Invitaciones a un jugador ----------
@@ -208,6 +212,25 @@ export class MembersService {
     });
   }
 
+  /**
+   * Solo el dueño. El nuevo dueño queda como ADMIN (si no lo era); el anterior sigue como ADMIN
+   * y a partir de ahí se lo puede degradar o sacar como a cualquiera.
+   */
+  async transferOwnership(groupId: string, ownerId: string, targetId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const target = await this.lockedMember(tx, groupId, targetId);
+      if (target.group.ownerId !== ownerId) throw new ForbiddenException('Solo el dueño puede pasar el grupo');
+      if (target.group.isDemo) throw new ForbiddenException('El grupo demo es de solo lectura');
+      if (targetId === ownerId) throw new ConflictException('Ya sos el dueño');
+      await tx.groupMember.update({ where: { id: target.id }, data: { role: 'ADMIN' } });
+      await tx.group.update({ where: { id: groupId }, data: { ownerId: targetId } });
+    });
+    this.notifications.send(async () => {
+      const g = await this.prisma.group.findUnique({ where: { id: groupId }, select: { name: true } });
+      return g ? [{ userId: targetId, title: g.name, body: 'Ahora el grupo es tuyo: podés borrarlo o pasárselo a otra persona.', data: { kind: 'group', groupId } }] : [];
+    });
+  }
+
   /** Expulsión (por un ADMIN) o salida voluntaria. El jugador queda, sin cuenta, para no romper el historial. */
   async removeMember(groupId: string, targetId: string) {
     await this.prisma.$transaction(async (tx) => {
@@ -227,7 +250,7 @@ export class MembersService {
     await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${'members:' + groupId}))`;
     const member = await tx.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
-      include: { group: { select: { ownerId: true } } },
+      include: { group: { select: { ownerId: true, isDemo: true } } },
     });
     if (!member) throw new NotFoundException('No es miembro del grupo');
     return member;

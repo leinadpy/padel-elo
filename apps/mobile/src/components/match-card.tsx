@@ -54,13 +54,14 @@ export function MatchCard({ match, onPress }: { match: MatchSummary; onPress?: (
   const names = (ps: MatchPlayer[]) => ps.map((p) => p.displayName).join(' y ');
   const winners = match.winner === 'A' ? match.teamA : match.teamB;
   const losers = match.winner === 'A' ? match.teamB : match.teamA;
-  const label = `${formatDay(match.playedAt)}. Ganaron ${names(winners)} a ${names(losers)}, ${formatSets(match.sets)}`;
+  const label = `${formatDay(match.playedAt)}${match.venue ? `, en ${match.venue.name}` : ''}. Ganaron ${names(winners)} a ${names(losers)}, ${formatSets(match.sets)}`;
 
   const card = (
     <YStack py="3" gap="1.5" borderBottomWidth={1} borderColor="border-color">
       <XStack gap="2" items="center">
-        <Text fontSize={13} color="color-10">
+        <Text fontSize={13} color="color-10" numberOfLines={1} shrink={1}>
           {formatDay(match.playedAt)}
+          {match.venue ? ` · ${match.venue.name}` : ''}
         </Text>
         {match.tournamentId && (
           <XStack borderWidth={1} borderColor={c.badgeBorder} rounded="sm" px="1.5">
